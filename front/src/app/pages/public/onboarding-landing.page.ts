@@ -210,15 +210,20 @@ const SERVICES = [
     }
     .tile {
       width: 100%;
+      aspect-ratio: 1;
       padding: 0;
       border: 0;
       background: transparent;
       cursor: pointer;
       line-height: 0;
+      overflow: hidden;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
     .tile img {
       width: 100%;
-      height: auto;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
       display: block;
       transition: transform 0.18s ease;
     }
@@ -231,7 +236,7 @@ const SERVICES = [
       place-items: center;
       width: 100%;
       aspect-ratio: 1;
-      clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
       background: #ffd500;
       color: #191919;
       font-size: 0.72rem;
@@ -254,7 +259,10 @@ const SERVICES = [
     }
     .detail img {
       width: 4.2rem;
-      height: auto;
+      height: 4.2rem;
+      object-fit: cover;
+      object-position: center;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
     .detail p {
       margin: 0;
