@@ -73,18 +73,27 @@ public class OnboardingService {
   }
 
   @Transactional
-  public OnboardingDtos.Candidature create(OnboardingDtos.CandidatureDraft body) {
+  public OnboardingDtos.Candidature create(OnboardingDtos.CandidatureDraft body, boolean notifyDraft) {
     long id = onboarding.create(body == null ? OnboardingDtos.emptyDraft() : body);
-    return onboarding.get(id, false, true);
+    OnboardingDtos.Candidature created = onboarding.get(id, false, true);
+    if (notifyDraft && mail.canReach(created) && onboarding.claimDraftMail(id)) {
+      mail.notifyDraft(created);
+    }
+    return created;
   }
 
   @Transactional
   public OnboardingDtos.Candidature update(
-      long id, String queryToken, String headerToken, OnboardingDtos.CandidatureDraft body) {
+      long id, String queryToken, String headerToken, OnboardingDtos.CandidatureDraft body,
+      boolean notifyDraft) {
     String token = token(queryToken, headerToken);
     requireToken(id, token, true);
     onboarding.saveDraft(id, body == null ? OnboardingDtos.emptyDraft() : body);
-    return onboarding.get(id, false, true);
+    OnboardingDtos.Candidature saved = onboarding.get(id, false, true);
+    if (notifyDraft && mail.canReach(saved) && onboarding.claimDraftMail(id)) {
+      mail.notifyDraft(saved);
+    }
+    return saved;
   }
 
   public OnboardingDtos.Candidature submit(long id, String queryToken, String headerToken) {
@@ -98,6 +107,10 @@ public class OnboardingService {
 
   public OnboardingDtos.Candidature track(String reference, String token) {
     return onboarding.track(reference, token);
+  }
+
+  public OnboardingDtos.Candidature trackByToken(String token) {
+    return onboarding.trackByToken(token);
   }
 
   public OnboardingDtos.CandidaturePage list(String q, String status, int page, int size) {
@@ -189,8 +202,10 @@ public class OnboardingService {
 
   public OnboardingDtos.Candidature act(
       long taskId, int userId, OnboardingDtos.TaskActionInput input) {
-    long candidatureId = engine.act(taskId, userId, input);
-    return onboarding.get(candidatureId, true, false);
+    WorkflowEngine.ActOutcome outcome = engine.act(taskId, userId, input);
+    mail.notifyProgress(
+        onboarding.get(outcome.candidatureId(), false, true), userId, outcome.noteDemandeur());
+    return onboarding.get(outcome.candidatureId(), true, false);
   }
 
   private void requireToken(long id, String token, boolean draftOnly) {

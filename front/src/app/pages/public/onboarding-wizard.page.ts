@@ -277,7 +277,7 @@ interface PreviewState {
                     <div><span>Points de vente</span><strong>{{ draft.points_vente.length }}</strong></div>
                     <div><span>Documents fournis</span><strong>{{ fichiersFournis() }} / {{ draft.documents.length }}</strong></div>
                   </div>
-                  <div class="alert alert-warning mt-3 mb-0 py-2">Après soumission, votre dossier sera transmis pour traitement.</div>
+                  <div class="alert alert-warning mt-3 mb-0 py-2">Après envoi, votre dossier est transmis pour instruction. Le lien de suivi vous est adressé par e-mail.</div>
                 }
               }
             </div>
@@ -1066,10 +1066,13 @@ export class OnboardingWizardPageComponent implements OnInit {
     for (const doc of this.draft.documents) {
       if (!doc.a_fichier && this.serverFiles.has(doc.type_code)) removed.add(doc.type_code);
     }
+    const notifyDraft = mode === 'brouillon';
     const saved =
       this.draftId && this.token
-        ? await firstValueFrom(this.service.updateDraft(this.draftId, this.draft, this.token, grant))
-        : await firstValueFrom(this.service.createDraft(this.draft, grant));
+        ? await firstValueFrom(
+            this.service.updateDraft(this.draftId, this.draft, this.token, grant, notifyDraft)
+          )
+        : await firstValueFrom(this.service.createDraft(this.draft, grant, notifyDraft));
     this.draftId = saved.id;
     this.token = saved.jeton || this.token;
     this.reference = saved.reference || this.reference;
@@ -1108,14 +1111,17 @@ export class OnboardingWizardPageComponent implements OnInit {
       this.token = result.jeton || this.token;
       await clearLocalFiles();
       clearLocalDraft();
-      this.toast.success('Votre candidature a été soumise.');
-      await this.router.navigate(['/devenir-distributeur/suivi'], {
-        queryParams: { reference: this.reference, jeton: this.token },
-      });
+      this.toast.success('Candidature envoyée. Le lien de suivi vous a été adressé par e-mail.');
+      await this.router.navigate(['/devenir-distributeur/suivi', this.token]);
       return;
     }
     this.remember();
-    this.notice.set('Brouillon enregistré sur le serveur.');
+    const email = `${this.draft.email || ''} ${this.draft.representant?.email || ''}`;
+    this.notice.set(
+      email.includes('@')
+        ? 'Brouillon enregistré. Le lien de suivi est envoyé à votre adresse e-mail.'
+        : 'Brouillon enregistré. Indiquez une adresse e-mail pour recevoir le lien de suivi.'
+    );
   }
 
   private httpMessage(error: unknown, fallback: string): string {

@@ -63,6 +63,8 @@ public class SmtpTestService {
       message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
       message.setSubject(subject, "UTF-8");
       message.setText(text, "UTF-8");
+      message.setHeader("Auto-Submitted", "auto-generated");
+      message.setHeader("X-Auto-Response-Suppress", "All");
       Transport.send(message);
     } catch (ResponseStatusException e) {
       throw e;

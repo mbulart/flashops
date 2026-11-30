@@ -34,7 +34,7 @@ public class WorkflowEngine {
   }
 
   @Transactional
-  public long act(long taskId, int userId, OnboardingDtos.TaskActionInput input) {
+  public ActOutcome act(long taskId, int userId, OnboardingDtos.TaskActionInput input) {
     if (input == null || input.action() == null || input.action().isBlank()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "action requise");
     }
@@ -60,8 +60,16 @@ public class WorkflowEngine {
       case "attente" -> onboarding.updateStatus(task.candidatureId(), "complement");
       default -> onboarding.updateStatus(task.candidatureId(), "en_cours");
     }
-    return task.candidatureId();
+    String note = null;
+    if (transition.commentRequired()
+        && input.commentaire() != null
+        && !input.commentaire().isBlank()) {
+      note = input.commentaire().trim();
+    }
+    return new ActOutcome(task.candidatureId(), note);
   }
+
+  public record ActOutcome(long candidatureId, String noteDemandeur) {}
 
   private void requireActor(int userId) {
     WorkflowRepository.UserAccess access = workflows.access(userId);

@@ -71,20 +71,26 @@ export class OnboardingService {
       .pipe(map((value) => this.unwrap(value).grant));
   }
 
-  createDraft(body: CandidatureDraft, grant: string) {
+  createDraft(body: CandidatureDraft, grant: string, notifyDraft = false) {
     return this.http
       .post<Envelope<Candidature>>(`${this.publicUrl}/candidatures`, body, {
-        headers: { 'X-Onboarding-Grant': grant },
+        headers: this.draftHeaders(grant, notifyDraft),
       })
       .pipe(map((value) => this.unwrap(value)));
   }
 
-  updateDraft(id: number | string, body: CandidatureDraft, jeton: string, grant: string) {
+  updateDraft(
+    id: number | string,
+    body: CandidatureDraft,
+    jeton: string,
+    grant: string,
+    notifyDraft = false
+  ) {
     const params = new HttpParams().set('jeton', jeton);
     return this.http
       .put<Envelope<Candidature>>(`${this.publicUrl}/candidatures/${id}`, body, {
         params,
-        headers: { 'X-Candidature-Jeton': jeton, 'X-Onboarding-Grant': grant },
+        headers: { ...this.draftHeaders(grant, notifyDraft), 'X-Candidature-Jeton': jeton },
       })
       .pipe(map((value) => this.unwrap(value)));
   }
@@ -133,6 +139,12 @@ export class OnboardingService {
     const params = new HttpParams().set('reference', reference).set('jeton', jeton);
     return this.http
       .get<Envelope<Candidature>>(`${this.publicUrl}/suivi`, { params })
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  trackByToken(jeton: string) {
+    return this.http
+      .get<Envelope<Candidature>>(`${this.publicUrl}/suivi/${encodeURIComponent(jeton)}`)
       .pipe(map((value) => this.unwrap(value)));
   }
 
@@ -189,6 +201,12 @@ export class OnboardingService {
     return this.http
       .put<Envelope<WorkflowDefinition>>(`${this.workflowUrl}/definitions/${id}`, body)
       .pipe(map((value) => this.unwrap(value)));
+  }
+
+  private draftHeaders(grant: string, notifyDraft: boolean): Record<string, string> {
+    const headers: Record<string, string> = { 'X-Onboarding-Grant': grant };
+    if (notifyDraft) headers['X-Onboarding-Avis'] = 'brouillon';
+    return headers;
   }
 
   private unwrap<T>(value: Envelope<T>): T {

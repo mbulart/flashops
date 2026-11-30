@@ -24,6 +24,11 @@ export const routes: Routes = [
       import('./pages/public/onboarding-wizard.page').then((m) => m.OnboardingWizardPageComponent),
   },
   {
+    path: 'devenir-distributeur/suivi/:jeton',
+    loadComponent: () =>
+      import('./pages/public/onboarding-suivi.page').then((m) => m.OnboardingSuiviPageComponent),
+  },
+  {
     path: 'devenir-distributeur/suivi',
     loadComponent: () =>
       import('./pages/public/onboarding-suivi.page').then((m) => m.OnboardingSuiviPageComponent),

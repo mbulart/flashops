@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Candidature } from '../../core/models/onboarding.models';
@@ -11,7 +10,7 @@ import { ToastService } from '../../core/services/toast.service';
 @Component({
   selector: 'app-onboarding-suivi',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, RouterLink],
   template: `
     <main class="track-shell">
       <header>
@@ -25,19 +24,10 @@ import { ToastService } from '../../core/services/toast.service';
           <span class="text-muted small">Candidature distributeur</span>
           <h1>Suivre ma candidature</h1>
         </div>
-        <form class="lookup" (ngSubmit)="search()">
-          <label>
-            Référence
-            <input class="form-control form-control-sm" name="reference" [(ngModel)]="reference" required />
-          </label>
-          <label>
-            Jeton de suivi
-            <input class="form-control form-control-sm" name="jeton" [(ngModel)]="jeton" required />
-          </label>
-          <button class="btn btn-primary btn-sm" [disabled]="loading()">{{ loading() ? 'Recherche…' : 'Consulter' }}</button>
-        </form>
 
-        @if (candidature(); as item) {
+        @if (loading()) {
+          <p class="hint">Consultation du dossier…</p>
+        } @else if (candidature(); as item) {
           <div class="result">
             <div class="result-head">
               <div>
@@ -76,6 +66,11 @@ import { ToastService } from '../../core/services/toast.service';
               } @empty { <p class="text-muted small mb-0">Aucun document renseigné.</p> }
             </div>
           </div>
+        } @else {
+          <p class="hint">
+            Le suivi de votre dossier se fait depuis le lien personnel envoyé par e-mail
+            lorsque vous enregistrez un brouillon ou lorsque vous envoyez votre candidature.
+          </p>
         }
       </section>
     </main>
@@ -89,10 +84,8 @@ import { ToastService } from '../../core/services/toast.service';
     .brand-name { font-size:.92rem; font-weight:800; letter-spacing:.06em; line-height:1; }
     .track-card { background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:.85rem; padding:1rem 1.1rem; box-shadow:0 8px 24px rgba(0,0,0,.05); }
     h1 { font-size:1.25rem; margin:.1rem 0 0; }
-    .lookup { display:grid; grid-template-columns:1fr 1fr auto; gap:.55rem .75rem; align-items:end; margin-top:.85rem; }
-    label { font-size:.78rem; font-weight:600; color:var(--bs-secondary-color); }
-    label input { margin-top:.2rem; }
-    .result { border-top:1px solid var(--bs-border-color); margin-top:.9rem; padding-top:.85rem; }
+    .hint { margin:.9rem 0 0; color:var(--bs-secondary-color); font-size:.92rem; line-height:1.45; }
+    .result { margin-top:.9rem; }
     .result-head { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; }
     .result-head span, .details span { color:var(--bs-secondary-color); font-size:.72rem; }
     .result-head strong { display:block; font-size:1.05rem; margin-top:.1rem; }
@@ -110,8 +103,7 @@ import { ToastService } from '../../core/services/toast.service';
     .document-list small.is-ok { color:#146c36; font-weight:600; }
     @media (prefers-reduced-motion: reduce) { .progress-bar { transition:none; } }
     @media (max-width:650px) {
-      .lookup, .details { grid-template-columns:1fr; }
-      .lookup button { width:100%; }
+      .details { grid-template-columns:1fr; }
     }
   `,
 })
@@ -125,13 +117,16 @@ export class OnboardingSuiviPageComponent implements OnInit {
   );
   readonly loading = signal(false);
   readonly candidature = signal<Candidature | null>(null);
-  reference = '';
-  jeton = '';
 
   ngOnInit(): void {
-    this.reference = this.route.snapshot.queryParamMap.get('reference') || '';
-    this.jeton = this.route.snapshot.queryParamMap.get('jeton') || '';
-    if (this.reference && this.jeton) void this.search();
+    const pathToken = (this.route.snapshot.paramMap.get('jeton') || '').trim();
+    const queryToken = (this.route.snapshot.queryParamMap.get('jeton') || '').trim();
+    const reference = (this.route.snapshot.queryParamMap.get('reference') || '').trim();
+    if (pathToken) {
+      void this.openToken(pathToken);
+      return;
+    }
+    if (reference && queryToken) void this.openLegacy(reference, queryToken);
   }
 
   pretty(value: string | null | undefined, fallback: string): string {
@@ -146,15 +141,25 @@ export class OnboardingSuiviPageComponent implements OnInit {
     return key === 'fourni' || key === 'valide' || key === 'validé';
   }
 
-  async search(): Promise<void> {
-    if (!this.reference.trim() || !this.jeton.trim()) return;
+  private async openToken(jeton: string): Promise<void> {
     this.loading.set(true);
     try {
-      const result = await firstValueFrom(this.service.track(this.reference.trim(), this.jeton.trim()));
-      this.candidature.set(result);
+      this.candidature.set(await firstValueFrom(this.service.trackByToken(jeton)));
     } catch {
       this.candidature.set(null);
-      this.toast.error('Candidature introuvable ou jeton invalide.');
+      this.toast.error('Ce lien de suivi est invalide.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async openLegacy(reference: string, jeton: string): Promise<void> {
+    this.loading.set(true);
+    try {
+      this.candidature.set(await firstValueFrom(this.service.track(reference, jeton)));
+    } catch {
+      this.candidature.set(null);
+      this.toast.error('Ce lien de suivi est invalide.');
     } finally {
       this.loading.set(false);
     }

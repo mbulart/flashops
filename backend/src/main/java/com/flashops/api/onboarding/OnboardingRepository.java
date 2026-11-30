@@ -291,7 +291,35 @@ public class OnboardingRepository {
             .stream()
             .findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "suivi introuvable"));
-    return get(id, false, true);
+    return get(id, false, false);
+  }
+
+  public Candidature trackByToken(String token) {
+    String value = clean(token);
+    if (value == null || !value.matches("[A-Fa-f0-9]{32}")) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "suivi introuvable");
+    }
+    Long id =
+        jdbc.query(
+                "SELECT id FROM onboarding.candidatures WHERE jeton_suivi=?",
+                (rs, n) -> rs.getLong(1), value)
+            .stream()
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "suivi introuvable"));
+    return get(id, false, false);
+  }
+
+  public boolean claimDraftMail(long id) {
+    return jdbc.update(
+            "UPDATE onboarding.candidatures SET mail_brouillon_le=NOW() "
+                + "WHERE id=? AND mail_brouillon_le IS NULL",
+            id)
+        == 1;
+  }
+
+  public void releaseDraftMail(long id) {
+    jdbc.update(
+        "UPDATE onboarding.candidatures SET mail_brouillon_le=NULL WHERE id=?", id);
   }
 
   public boolean delete(long id) {

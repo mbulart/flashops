@@ -96,9 +96,10 @@ public class PublicOnboardingController {
   @PostMapping("/candidatures")
   public Map<String, OnboardingDtos.Candidature> create(
       @RequestHeader(value = "X-Onboarding-Grant", required = false) String grant,
+      @RequestHeader(value = "X-Onboarding-Avis", required = false) String avis,
       @RequestBody OnboardingDtos.CandidatureDraft body) {
     captcha.authorizeCreate(grant);
-    OnboardingDtos.Candidature created = onboarding.create(body);
+    OnboardingDtos.Candidature created = onboarding.create(body, "brouillon".equalsIgnoreCase(avis));
     Long createdId = created.id();
     if (createdId == null) {
       throw new org.springframework.web.server.ResponseStatusException(
@@ -114,9 +115,12 @@ public class PublicOnboardingController {
       @RequestParam(required = false) String jeton,
       @RequestHeader(value = "X-Candidature-Jeton", required = false) String headerToken,
       @RequestHeader(value = "X-Onboarding-Grant", required = false) String grant,
+      @RequestHeader(value = "X-Onboarding-Avis", required = false) String avis,
       @RequestBody OnboardingDtos.CandidatureDraft body) {
     captcha.authorize(grant, id);
-    return Map.of("data", onboarding.update(id, jeton, headerToken, body));
+    return Map.of(
+        "data",
+        onboarding.update(id, jeton, headerToken, body, "brouillon".equalsIgnoreCase(avis)));
   }
 
   @PostMapping("/candidatures/{id}/soumettre")
@@ -131,6 +135,11 @@ public class PublicOnboardingController {
     return Map.of(
         "data",
         onboarding.submit(id, jeton == null ? bodyToken : jeton, headerToken));
+  }
+
+  @GetMapping("/suivi/{jeton}")
+  public Map<String, OnboardingDtos.Candidature> trackByToken(@PathVariable String jeton) {
+    return Map.of("data", onboarding.trackByToken(jeton));
   }
 
   @GetMapping("/suivi")
