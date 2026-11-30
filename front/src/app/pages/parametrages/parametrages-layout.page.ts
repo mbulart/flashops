@@ -36,6 +36,7 @@ export class ParametragesLayoutPageComponent {
     { label: 'Rôles', path: '/parametrages/roles', permission: 'auth.roles.lire' },
     { label: 'Permissions', path: '/parametrages/permissions', permission: 'auth.permissions.lire' },
     { label: 'Réglages système', path: '/parametrages/systeme', permission: 'auth.parametres.lire' },
+    { label: 'Produits vitrine', path: '/parametrages/vitrine', permission: 'auth.parametres.lire' },
     { label: 'Référentiels', path: '/parametrages/referentiels', permission: 'referentiels.zones.ecrire' },
     { label: 'Actions utilisateur', path: '/parametrages/actions', permission: 'audit.actions.lire' },
   ];

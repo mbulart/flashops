@@ -174,6 +174,14 @@ export const routes: Routes = [
             canActivate: [permissionGuard('auth.parametres.lire')],
           },
           {
+            path: 'vitrine',
+            loadComponent: () =>
+              import('./pages/parametrages/parametrages-vitrine.page').then(
+                (m) => m.ParametragesVitrinePageComponent
+              ),
+            canActivate: [permissionGuard('auth.parametres.lire')],
+          },
+          {
             path: 'actions',
             loadComponent: () =>
               import('./pages/parametrages/parametrages-actions.page').then((m) => m.ParametragesActionsPageComponent),

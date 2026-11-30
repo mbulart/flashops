@@ -281,6 +281,12 @@ export class SidebarComponent implements OnInit {
           permission: 'auth.parametres.lire',
         },
         {
+          label: 'Produits vitrine',
+          path: '/parametrages/vitrine',
+          icon: 'bi bi-hexagon',
+          permission: 'auth.parametres.lire',
+        },
+        {
           label: 'Référentiels',
           path: '/parametrages/referentiels',
           icon: 'bi bi-globe2',

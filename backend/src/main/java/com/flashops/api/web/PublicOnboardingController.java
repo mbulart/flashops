@@ -2,6 +2,8 @@ package com.flashops.api.web;
 
 import com.flashops.api.onboarding.OnboardingCaptchaService;
 import com.flashops.api.onboarding.OnboardingService;
+import com.flashops.api.onboarding.VitrineService;
+import com.flashops.api.web.dto.VitrineDtos;
 import com.flashops.api.web.dto.OnboardingDtos;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -29,10 +31,35 @@ import org.springframework.web.multipart.MultipartFile;
 public class PublicOnboardingController {
   private final OnboardingService onboarding;
   private final OnboardingCaptchaService captcha;
+  private final VitrineService vitrine;
 
-  public PublicOnboardingController(OnboardingService onboarding, OnboardingCaptchaService captcha) {
+  public PublicOnboardingController(
+      OnboardingService onboarding, OnboardingCaptchaService captcha, VitrineService vitrine) {
     this.onboarding = onboarding;
     this.captcha = captcha;
+    this.vitrine = vitrine;
+  }
+
+  @GetMapping("/vitrine")
+  public Map<String, List<VitrineDtos.Produit>> vitrine() {
+    return Map.of("data", vitrine.publics());
+  }
+
+  @GetMapping("/vitrine/{id}/image")
+  public ResponseEntity<Resource> vitrineImage(@PathVariable long id) {
+    java.nio.file.Path path = vitrine.image(id);
+    String name = path.getFileName().toString().toLowerCase();
+    MediaType type =
+        name.endsWith(".svg")
+            ? MediaType.parseMediaType("image/svg+xml")
+            : name.endsWith(".png")
+                ? MediaType.IMAGE_PNG
+                : name.endsWith(".webp")
+                    ? MediaType.parseMediaType("image/webp")
+                    : name.endsWith(".gif")
+                        ? MediaType.IMAGE_GIF
+                        : MediaType.IMAGE_JPEG;
+    return ResponseEntity.ok().contentType(type).body(new FileSystemResource(path));
   }
 
   @GetMapping("/captcha")
