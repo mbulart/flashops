@@ -217,12 +217,9 @@ public class VitrineService {
 
   private String chemin(long id) {
     return jdbc.query(
-            "SELECT image_personnalisee FROM onboarding.vitrine_produits WHERE id=?",
-            (rs, n) -> rs.getString(1),
-            id)
-        .stream()
-        .findFirst()
-        .orElse(null);
+        "SELECT image_personnalisee FROM onboarding.vitrine_produits WHERE id=?",
+        rs -> rs.next() ? rs.getString(1) : null,
+        id);
   }
 
   private int prochaineColonne() {
