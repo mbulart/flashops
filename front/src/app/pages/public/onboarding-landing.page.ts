@@ -208,7 +208,7 @@ const SERVICES = [
     }
     .hive-slot { width: 100%; }
     .hive {
-      --tile: min(8.2rem, calc(100% / 1.866));
+      --tile: 8.2rem;
       --step: calc(var(--tile) * 0.866);
       --cols: 6;
       --span: 1;
@@ -376,6 +376,7 @@ export class OnboardingLandingPageComponent {
       const apply = () => {
         const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         const tile = Math.min(root * 8.2, element.clientWidth / 1.866);
+        element.querySelector('.hive')?.style.setProperty('--tile', `${tile}px`);
         this.columnCount.set(hiveColumnCount(element.clientWidth, tile));
       };
       apply();
