@@ -186,24 +186,30 @@ const SERVICES = [
       color: #c9c9c9;
     }
     .hive {
+      --tile: min(8.2rem, calc(100% / 5.33));
       display: flex;
+      flex-wrap: nowrap;
       justify-content: center;
       align-items: flex-start;
-      gap: 0.15rem;
+      width: 100%;
     }
     .hive-col {
       display: flex;
       flex-direction: column;
-      gap: 0.1rem;
+      width: var(--tile);
+      flex: 0 0 var(--tile);
+    }
+    .hive-col + .hive-col {
+      margin-left: calc(var(--tile) * -0.134);
     }
     .hive-col.is-offset {
-      margin-top: 3.55rem;
+      margin-top: calc(var(--tile) / 2);
     }
     .hive-col:empty {
       display: none;
     }
     .tile {
-      width: 7.15rem;
+      width: 100%;
       padding: 0;
       border: 0;
       background: transparent;
@@ -223,8 +229,8 @@ const SERVICES = [
     .tile-fallback {
       display: grid;
       place-items: center;
-      width: 7.15rem;
-      height: 7.15rem;
+      width: 100%;
+      aspect-ratio: 1;
       clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
       background: #ffd500;
       color: #191919;
@@ -268,19 +274,10 @@ const SERVICES = [
       font-weight: 700;
     }
     @media (max-width: 860px) {
-      .public-page { padding: 1rem 1rem 3rem; }
+      .public-page { padding: 1rem 0.75rem 3rem; }
       .hero { padding: 2.5rem 0 2rem; }
       .brand-logo { height: 2rem; }
-      .hive { flex-wrap: wrap; gap: 0.35rem 0.2rem; }
-      .hive-col,
-      .hive-col.is-offset {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-        margin-top: 0;
-      }
-      .tile, .tile-fallback { width: 5.4rem; }
-      .tile-fallback { height: 5.4rem; }
+      .products { padding: 1.4rem 0.35rem 1.6rem; }
     }
   `,
 })
