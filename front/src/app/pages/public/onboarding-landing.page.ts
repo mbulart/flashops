@@ -376,7 +376,7 @@ export class OnboardingLandingPageComponent {
       const apply = () => {
         const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         const tile = Math.min(root * 8.2, element.clientWidth / 1.866);
-        element.querySelector('.hive')?.style.setProperty('--tile', `${tile}px`);
+        element.querySelector<HTMLElement>('.hive')?.style.setProperty('--tile', `${tile}px`);
         this.columnCount.set(hiveColumnCount(element.clientWidth, tile));
       };
       apply();
