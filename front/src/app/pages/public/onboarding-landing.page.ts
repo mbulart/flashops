@@ -261,10 +261,6 @@ const SERVICES = [
     .tile.is-on img {
       transform: translateY(-3px) scale(1.04);
     }
-    .tile.is-custom:hover img,
-    .tile.is-custom.is-on img {
-      transform: none;
-    }
     .tile-fallback {
       display: grid;
       place-items: center;
