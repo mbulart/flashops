@@ -107,8 +107,8 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
       background: #fff;
     }
     .preview.is-custom img {
-      width: 68%;
-      height: 62%;
+      width: 74%;
+      height: 52%;
       object-fit: contain;
     }
     .preview span {
