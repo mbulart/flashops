@@ -98,7 +98,9 @@ const SERVICES = [
         @if (selected(); as product) {
           <article class="detail">
             @if (product.image_url) {
-              <img [class.is-custom]="product.image_personnalisee" [src]="product.image_url" alt="" />
+              <span class="mark" [class.is-custom]="product.image_personnalisee">
+                <img [src]="product.image_url" alt="" />
+              </span>
             }
             <div>
               @if (product.service) {
@@ -289,18 +291,28 @@ const SERVICES = [
       background: #2a2a2a;
       color: #f6f6f6;
     }
-    .detail img {
+    .mark {
       width: 4.2rem;
       height: 4.2rem;
-      object-fit: cover;
-      object-position: center;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
       clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
-    .detail img.is-custom {
-      object-fit: contain;
+    .mark img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    .mark.is-custom {
       background: #fff;
-      padding: 19% 12%;
-      box-sizing: border-box;
+    }
+    .mark.is-custom img {
+      width: 76%;
+      height: 62%;
+      object-fit: contain;
     }
     @media (prefers-reduced-motion: reduce) {
       .hive.is-ready,
