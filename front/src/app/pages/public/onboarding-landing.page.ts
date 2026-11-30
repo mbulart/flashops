@@ -186,64 +186,68 @@ const SERVICES = [
       color: #c9c9c9;
     }
     .hive {
-      --tile: min(8.2rem, calc(100% / 5.33));
+      --gap: clamp(0.45rem, 1.4vw, 0.85rem);
+      --tile: min(7.6rem, calc((100% - 5 * var(--gap)) / 6));
       display: flex;
       flex-wrap: nowrap;
       justify-content: center;
       align-items: flex-start;
       width: 100%;
+      gap: var(--gap);
     }
     .hive-col {
       display: flex;
       flex-direction: column;
+      gap: var(--gap);
       width: var(--tile);
       flex: 0 0 var(--tile);
-    }
-    .hive-col + .hive-col {
-      margin-left: calc(var(--tile) * -0.134);
+      min-width: 0;
     }
     .hive-col.is-offset {
-      margin-top: calc(var(--tile) / 2);
+      margin-top: calc((var(--tile) + var(--gap)) / 2);
     }
     .hive-col:empty {
       display: none;
     }
     .tile {
+      position: relative;
+      display: grid;
+      place-items: center;
       width: 100%;
+      min-width: 0;
+      min-height: 0;
+      height: auto;
       aspect-ratio: 1;
+      margin: 0;
       padding: 0;
       border: 0;
       background: transparent;
       cursor: pointer;
       line-height: 0;
-      overflow: hidden;
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
+      overflow: visible;
     }
     .tile img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
       object-position: center;
       display: block;
-      transition: transform 0.18s ease;
-    }
-    .tile:hover img,
-    .tile.is-on img {
-      transform: translateY(-3px) scale(1.04);
     }
     .tile-fallback {
       display: grid;
       place-items: center;
       width: 100%;
       aspect-ratio: 1;
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
+      margin: 0;
       background: #ffd500;
       color: #191919;
       font-size: 0.72rem;
       font-weight: 700;
       line-height: 1.2;
       text-align: center;
-      padding: 1rem;
+      padding: 0.45rem;
     }
     .detail {
       display: flex;
@@ -260,9 +264,9 @@ const SERVICES = [
     .detail img {
       width: 4.2rem;
       height: 4.2rem;
-      object-fit: cover;
+      object-fit: contain;
       object-position: center;
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
+      flex: 0 0 auto;
     }
     .detail p {
       margin: 0;

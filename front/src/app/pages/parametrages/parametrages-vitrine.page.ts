@@ -92,13 +92,14 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
       height: 5.5rem;
       display: grid;
       place-items: center;
-      overflow: hidden;
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
+      overflow: visible;
     }
     .preview img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
       object-position: center;
     }
     .preview span {
