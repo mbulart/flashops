@@ -1,7 +1,26 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppSettingsService } from '../../core/services/app-settings.service';
 import { VitrineProduit, VitrineService } from '../../core/services/vitrine.service';
+
+function hiveColumnCount(width: number, tile: number): number {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const size = tile > 8 ? tile : Math.min(root * 8.2, width / 1.866);
+  let count = 2;
+  for (let columns = 2; columns <= 6; columns++) {
+    if (size * (0.134 + 0.866 * columns) <= width + 1) count = columns;
+  }
+  return count;
+}
 
 const SERVICES = [
   'Dépôt et retrait',
@@ -54,7 +73,7 @@ const SERVICES = [
       <section class="products" aria-labelledby="products-title">
         <h2 id="products-title">Produits disponibles</h2>
         <p class="hint">Cliquez sur un produit pour plus d’information</p>
-        <div class="hive">
+        <div class="hive" #hive>
           @for (column of columns(); track $index) {
             <div class="hive-col" [class.is-offset]="$index % 2 === 1">
               @for (product of column; track product.id) {
@@ -187,7 +206,7 @@ const SERVICES = [
       color: #c9c9c9;
     }
     .hive {
-      --tile: min(8.2rem, calc(100% / 5.33));
+      --tile: min(8.2rem, calc(100% / 1.866));
       display: flex;
       flex-wrap: nowrap;
       justify-content: center;
@@ -313,6 +332,8 @@ const SERVICES = [
 export class OnboardingLandingPageComponent {
   private readonly appSettings = inject(AppSettingsService);
   private readonly vitrine = inject(VitrineService);
+  private readonly hive = viewChild<ElementRef<HTMLElement>>('hive');
+  private readonly columnCount = signal(6);
 
   readonly services = SERVICES;
   readonly products = signal<VitrineProduit[]>([]);
@@ -321,18 +342,36 @@ export class OnboardingLandingPageComponent {
     () => this.appSettings.settings().logo_light || '/branding/logo-light1.png'
   );
   readonly columns = computed(() => {
-    const cols: VitrineProduit[][] = [[], [], [], [], [], []];
-    for (const product of this.products()) {
-      const index = Math.min(5, Math.max(0, product.colonne || 0));
-      cols[index].push(product);
-    }
+    const count = this.columnCount();
+    const cols: VitrineProduit[][] = Array.from({ length: count }, () => []);
+    const ordered = [...this.products()].sort(
+      (a, b) => a.colonne - b.colonne || a.ordre - b.ordre || a.id - b.id
+    );
+    const perColumn = Math.max(1, Math.ceil(ordered.length / count));
+    ordered.forEach((product, index) => {
+      cols[Math.min(count - 1, Math.floor(index / perColumn))].push(product);
+    });
     return cols;
   });
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     this.vitrine.listPublic().subscribe({
       next: (items) => this.products.set(items),
       error: () => this.products.set([]),
+    });
+    afterNextRender(() => {
+      const element = this.hive()?.nativeElement;
+      if (!element) return;
+      const apply = () => {
+        const sample = element.querySelector('.hive-col');
+        const tile = sample?.getBoundingClientRect().width || 0;
+        this.columnCount.set(hiveColumnCount(element.clientWidth, tile));
+      };
+      apply();
+      const observer = new ResizeObserver(apply);
+      observer.observe(element);
+      destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 
