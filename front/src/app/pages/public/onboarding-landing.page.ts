@@ -73,26 +73,27 @@ const SERVICES = [
       <section class="products" aria-labelledby="products-title">
         <h2 id="products-title">Produits disponibles</h2>
         <p class="hint">Cliquez sur un produit pour plus d’information</p>
-        <div class="hive" #hive>
-          @for (column of columns(); track $index) {
-            <div class="hive-col" [class.is-offset]="$index % 2 === 1">
-              @for (product of column; track product.id) {
-                <button
-                  type="button"
-                  class="tile"
-                  [class.is-on]="selected()?.id === product.id"
-                  [class.is-custom]="product.image_personnalisee"
-                  (click)="choose(product)"
-                >
-                  @if (product.image_url) {
-                    <img [src]="product.image_url" [alt]="product.libelle" />
-                  } @else {
-                    <span class="tile-fallback">{{ product.libelle }}</span>
-                  }
-                </button>
-              }
-            </div>
-          }
+        <div class="hive-slot" #hiveSlot>
+          <div class="hive" [class.is-ready]="motionReady()" [style.--cols]="columnCount()" [style.--span]="span()">
+            @for (place of places(); track place.product.id) {
+              <button
+                type="button"
+                class="tile"
+                [class.is-offset]="place.col % 2 === 1"
+                [class.is-on]="selected()?.id === place.product.id"
+                [class.is-custom]="place.product.image_personnalisee"
+                [style.--col]="place.col"
+                [style.--row]="place.row"
+                (click)="choose(place.product)"
+              >
+                @if (place.product.image_url) {
+                  <img [src]="place.product.image_url" [alt]="place.product.libelle" />
+                } @else {
+                  <span class="tile-fallback">{{ place.product.libelle }}</span>
+                }
+              </button>
+            }
+          </div>
         </div>
         @if (selected(); as product) {
           <article class="detail">
@@ -205,31 +206,24 @@ const SERVICES = [
       margin: -0.35rem 0 1.4rem;
       color: #c9c9c9;
     }
+    .hive-slot { width: 100%; }
     .hive {
       --tile: min(8.2rem, calc(100% / 1.866));
-      display: flex;
-      flex-wrap: nowrap;
-      justify-content: center;
-      align-items: flex-start;
+      --step: calc(var(--tile) * 0.866);
+      --cols: 6;
+      --span: 1;
+      position: relative;
       width: 100%;
+      height: calc(var(--span) * var(--tile));
     }
-    .hive-col {
-      display: flex;
-      flex-direction: column;
-      width: var(--tile);
-      flex: 0 0 var(--tile);
-    }
-    .hive-col + .hive-col {
-      margin-left: calc(var(--tile) * -0.134);
-    }
-    .hive-col.is-offset {
-      margin-top: calc(var(--tile) / 2);
-    }
-    .hive-col:empty {
-      display: none;
+    .hive.is-ready {
+      transition: height 0.62s cubic-bezier(0.22, 0.8, 0.28, 1);
     }
     .tile {
-      width: 100%;
+      position: absolute;
+      left: calc((100% - (var(--tile) + (var(--cols) - 1) * var(--step))) / 2 + var(--col) * var(--step));
+      top: calc(var(--row) * var(--tile));
+      width: var(--tile);
       aspect-ratio: 1;
       padding: 0;
       border: 0;
@@ -239,6 +233,14 @@ const SERVICES = [
       overflow: hidden;
       clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
+    .tile.is-offset { top: calc((var(--row) + 0.5) * var(--tile)); }
+    .hive.is-ready .tile {
+      transition:
+        left 0.62s cubic-bezier(0.22, 0.8, 0.28, 1),
+        top 0.62s cubic-bezier(0.22, 0.8, 0.28, 1);
+    }
+    .tile:hover,
+    .tile.is-on { z-index: 2; }
     .tile img {
       width: 100%;
       height: 100%;
@@ -253,8 +255,8 @@ const SERVICES = [
       background: #fff;
     }
     .tile.is-custom img {
-      width: 50%;
-      height: 86.6%;
+      width: 68%;
+      height: 62%;
       object-fit: contain;
     }
     .tile:hover img,
@@ -297,8 +299,12 @@ const SERVICES = [
     .detail img.is-custom {
       object-fit: contain;
       background: #fff;
-      padding: 6.7% 25%;
+      padding: 19% 16%;
       box-sizing: border-box;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hive.is-ready,
+      .hive.is-ready .tile { transition: none; }
     }
     .detail p {
       margin: 0;
@@ -328,8 +334,9 @@ const SERVICES = [
 export class OnboardingLandingPageComponent {
   private readonly appSettings = inject(AppSettingsService);
   private readonly vitrine = inject(VitrineService);
-  private readonly hive = viewChild<ElementRef<HTMLElement>>('hive');
+  private readonly hiveSlot = viewChild<ElementRef<HTMLElement>>('hiveSlot');
   private readonly columnCount = signal(6);
+  readonly motionReady = signal(false);
 
   readonly services = SERVICES;
   readonly products = signal<VitrineProduit[]>([]);
@@ -337,17 +344,24 @@ export class OnboardingLandingPageComponent {
   readonly logoUrl = computed(
     () => this.appSettings.settings().logo_light || '/branding/logo-light1.png'
   );
-  readonly columns = computed(() => {
+  readonly places = computed(() => {
     const count = this.columnCount();
-    const cols: VitrineProduit[][] = Array.from({ length: count }, () => []);
     const ordered = [...this.products()].sort(
       (a, b) => a.colonne - b.colonne || a.ordre - b.ordre || a.id - b.id
     );
-    const perColumn = Math.max(1, Math.ceil(ordered.length / count));
-    ordered.forEach((product, index) => {
-      cols[Math.min(count - 1, Math.floor(index / perColumn))].push(product);
-    });
-    return cols;
+    const perColumn = Math.max(1, Math.ceil(ordered.length / count) || 1);
+    return ordered.map((product, index) => ({
+      product,
+      col: Math.min(count - 1, Math.floor(index / perColumn)),
+      row: index % perColumn,
+    }));
+  });
+  readonly span = computed(() => {
+    const depth = this.places().reduce(
+      (max, place) => Math.max(max, place.row + 1 + (place.col % 2 ? 0.5 : 0)),
+      1
+    );
+    return depth;
   });
 
   constructor() {
@@ -357,17 +371,18 @@ export class OnboardingLandingPageComponent {
       error: () => this.products.set([]),
     });
     afterNextRender(() => {
-      const element = this.hive()?.nativeElement;
+      const element = this.hiveSlot()?.nativeElement;
       if (!element) return;
       const apply = () => {
-        const sample = element.querySelector('.hive-col');
-        const tile = sample?.getBoundingClientRect().width || 0;
+        const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const tile = Math.min(root * 8.2, element.clientWidth / 1.866);
         this.columnCount.set(hiveColumnCount(element.clientWidth, tile));
       };
       apply();
       const observer = new ResizeObserver(apply);
       observer.observe(element);
       destroyRef.onDestroy(() => observer.disconnect());
+      requestAnimationFrame(() => requestAnimationFrame(() => this.motionReady.set(true)));
     });
   }
 
