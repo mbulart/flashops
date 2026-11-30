@@ -175,11 +175,15 @@ const SERVICES = [
       font-weight: 600;
     }
     .products {
-      padding-top: 1.5rem;
+      margin-top: 0.5rem;
+      padding: 2rem 1.25rem 2.4rem;
+      border-radius: 1.5rem;
+      background: #1c1c1c;
+      color: #f6f6f6;
     }
     .hint {
       margin: -0.35rem 0 1.4rem;
-      color: #5c5c5c;
+      color: #c9c9c9;
     }
     .hive {
       display: flex;
@@ -237,9 +241,10 @@ const SERVICES = [
       max-width: 36rem;
       margin: 1.6rem auto 0;
       padding: 0.9rem 1rem;
-      border: 1px solid rgba(0, 0, 0, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 1rem;
-      background: #fff;
+      background: #2a2a2a;
+      color: #f6f6f6;
     }
     .detail img {
       width: 4.2rem;
@@ -247,7 +252,7 @@ const SERVICES = [
     }
     .detail p {
       margin: 0;
-      color: #5c5c5c;
+      color: #d0d0d0;
       font-size: 0.92rem;
     }
     .detail h3 {
