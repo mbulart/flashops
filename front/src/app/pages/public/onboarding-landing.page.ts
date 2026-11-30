@@ -62,6 +62,7 @@ const SERVICES = [
                   type="button"
                   class="tile"
                   [class.is-on]="selected()?.id === product.id"
+                  [class.is-custom]="product.image_personnalisee"
                   (click)="choose(product)"
                 >
                   @if (product.image_url) {
@@ -77,7 +78,7 @@ const SERVICES = [
         @if (selected(); as product) {
           <article class="detail">
             @if (product.image_url) {
-              <img [src]="product.image_url" alt="" />
+              <img [class.is-custom]="product.image_personnalisee" [src]="product.image_url" alt="" />
             }
             <div>
               @if (product.service) {
@@ -186,68 +187,78 @@ const SERVICES = [
       color: #c9c9c9;
     }
     .hive {
-      --gap: clamp(0.45rem, 1.4vw, 0.85rem);
-      --tile: min(7.6rem, calc((100% - 5 * var(--gap)) / 6));
+      --tile: min(8.2rem, calc(100% / 5.33));
       display: flex;
       flex-wrap: nowrap;
       justify-content: center;
       align-items: flex-start;
       width: 100%;
-      gap: var(--gap);
     }
     .hive-col {
       display: flex;
       flex-direction: column;
-      gap: var(--gap);
       width: var(--tile);
       flex: 0 0 var(--tile);
-      min-width: 0;
+    }
+    .hive-col + .hive-col {
+      margin-left: calc(var(--tile) * -0.134);
     }
     .hive-col.is-offset {
-      margin-top: calc((var(--tile) + var(--gap)) / 2);
+      margin-top: calc(var(--tile) / 2);
     }
     .hive-col:empty {
       display: none;
     }
     .tile {
-      position: relative;
-      display: grid;
-      place-items: center;
       width: 100%;
-      min-width: 0;
-      min-height: 0;
-      height: auto;
       aspect-ratio: 1;
-      margin: 0;
       padding: 0;
       border: 0;
       background: transparent;
       cursor: pointer;
       line-height: 0;
-      overflow: visible;
+      overflow: hidden;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
     .tile img {
       width: 100%;
       height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       object-position: center;
       display: block;
+      transition: transform 0.18s ease;
+    }
+    .tile.is-custom {
+      display: grid;
+      place-items: center;
+      background: #fff;
+    }
+    .tile.is-custom img {
+      width: 50%;
+      height: 86.6%;
+      object-fit: contain;
+    }
+    .tile:hover img,
+    .tile.is-on img {
+      transform: translateY(-3px) scale(1.04);
+    }
+    .tile.is-custom:hover img,
+    .tile.is-custom.is-on img {
+      transform: none;
     }
     .tile-fallback {
       display: grid;
       place-items: center;
       width: 100%;
       aspect-ratio: 1;
-      margin: 0;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
       background: #ffd500;
       color: #191919;
       font-size: 0.72rem;
       font-weight: 700;
       line-height: 1.2;
       text-align: center;
-      padding: 0.45rem;
+      padding: 1rem;
     }
     .detail {
       display: flex;
@@ -264,9 +275,15 @@ const SERVICES = [
     .detail img {
       width: 4.2rem;
       height: 4.2rem;
-      object-fit: contain;
+      object-fit: cover;
       object-position: center;
-      flex: 0 0 auto;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
+    }
+    .detail img.is-custom {
+      object-fit: contain;
+      background: #fff;
+      padding: 6.7% 25%;
+      box-sizing: border-box;
     }
     .detail p {
       margin: 0;

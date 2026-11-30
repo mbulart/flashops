@@ -30,7 +30,7 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
         <div class="list">
           @for (item of items(); track item.id) {
             <article>
-              <div class="preview">
+              <div class="preview" [class.is-custom]="item.image_personnalisee">
                 @if (item.image_url) {
                   <img [src]="item.image_url" [alt]="item.libelle" />
                 } @else {
@@ -92,15 +92,24 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
       height: 5.5rem;
       display: grid;
       place-items: center;
-      overflow: visible;
+      overflow: hidden;
+      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
     }
     .preview img {
       width: 100%;
       height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       object-position: center;
+    }
+    .preview.is-custom {
+      display: grid;
+      place-items: center;
+      background: #fff;
+    }
+    .preview.is-custom img {
+      width: 50%;
+      height: 86.6%;
+      object-fit: contain;
     }
     .preview span {
       font-size: 0.7rem;
