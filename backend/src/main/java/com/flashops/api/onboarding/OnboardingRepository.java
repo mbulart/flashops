@@ -264,7 +264,7 @@ public class OnboardingRepository {
     List<Candidature> rows =
         jdbc.query(
             """
-            SELECT c.*, wi.id instance_id, n.code etape_code,
+            SELECT c.*, wi.id instance_id, n.code etape_code, n.id etape_id,
               coalesce(n.libelle_candidat,n.nom) etape_libelle,
               n.ordre_affichage, mx.max_ordre
             FROM onboarding.candidatures c
@@ -395,6 +395,7 @@ public class OnboardingRepository {
     int max = rs.getObject("max_ordre") == null ? 100 : rs.getInt("max_ordre");
     int order = rs.getObject("ordre_affichage") == null ? 0 : rs.getInt("ordre_affichage");
     int progress = Math.min(100, Math.max(0, max == 0 ? 0 : order * 100 / max));
+    Long etapeId = (Long) rs.getObject("etape_id");
     return new Candidature(
         id, rs.getString("reference"), token ? rs.getString("jeton_suivi") : null,
         rs.getString("statut_admin"), rs.getString("etape_libelle"), progress,
@@ -408,7 +409,39 @@ public class OnboardingRepository {
         instanceId == null ? List.of() : actions(instanceId),
         rs.getObject("cree_le", OffsetDateTime.class),
         rs.getObject("modifie_le", OffsetDateTime.class),
-        rs.getObject("soumise_le", OffsetDateTime.class));
+        rs.getObject("soumise_le", OffsetDateTime.class),
+        instanceId == null ? List.of() : parcours(instanceId, etapeId, order));
+  }
+
+  public List<String> missingValidatedDocuments(long candidatureId) {
+    return jdbc.query(
+        """
+        SELECT td.libelle
+        FROM onboarding.types_document td
+        LEFT JOIN onboarding.documents d
+          ON d.type_document_id = td.id AND d.candidature_id = ?
+          AND d.chemin_stockage NOT LIKE 'pending/%'
+        WHERE td.obligatoire AND td.actif
+          AND coalesce(d.statut, 'non_fourni') <> 'conforme'
+        ORDER BY td.ordre, td.id
+        """,
+        (rs, n) -> rs.getString(1), candidatureId);
+  }
+
+  public void decideDocument(
+      long candidatureId, String typeCode, String statut, String commentaire, int userId) {
+    int updated = jdbc.update(
+        """
+        UPDATE onboarding.documents d
+        SET statut = ?, commentaire = ?, depose_par_user_id = ?
+        FROM onboarding.types_document td
+        WHERE d.type_document_id = td.id AND d.candidature_id = ? AND td.code = ?
+          AND d.chemin_stockage NOT LIKE 'pending/%'
+        """,
+        statut, commentaire, userId, candidatureId, typeCode);
+    if (updated == 0) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "document introuvable");
+    }
   }
 
   private Representant representative(long id) {
@@ -476,16 +509,47 @@ public class OnboardingRepository {
             rs.getObject(5, OffsetDateTime.class)), instanceId);
   }
 
+  private List<OnboardingDtos.EtapeParcours> parcours(long instanceId, Long etapeId, int currentOrder) {
+    return jdbc.query(
+        """
+        SELECT n.id, n.code, coalesce(n.libelle_candidat, n.nom), n.couleur, n.icone,
+          n.type_node, n.ordre_affichage
+        FROM workflow.instances i
+        JOIN workflow.nodes n ON n.version_id = i.version_id
+        WHERE i.id = ?
+          AND n.supprime_le IS NULL
+          AND n.type_node <> 'debut'
+          AND (n.actif OR n.ordre_affichage <= ?)
+        ORDER BY n.ordre_affichage, n.id
+        """,
+        (rs, n) -> {
+          long nodeId = rs.getLong(1);
+          int ordre = rs.getInt(7);
+          String type = rs.getString(6);
+          boolean actuelle = etapeId != null && nodeId == etapeId;
+          return new OnboardingDtos.EtapeParcours(
+              rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+              actuelle, !actuelle && ordre < currentOrder, type != null && type.startsWith("fin_"));
+        }, instanceId, currentOrder);
+  }
+
   private List<OnboardingDtos.WorkflowAction> actions(long instanceId) {
     return jdbc.query(
         """
-        SELECT a.code,a.libelle,a.commentaire_obligatoire
-        FROM workflow.instances i JOIN workflow.transitions t
-          ON t.version_id=i.version_id AND t.node_source_id=i.node_actif_id
-        JOIN workflow.actions a ON a.id=t.action_id WHERE i.id=? ORDER BY a.id
+        SELECT a.code, a.libelle, (a.commentaire_obligatoire OR a.motif_obligatoire),
+          coalesce(a.texte_bouton, a.libelle), a.icone, a.couleur, a.type_action, a.confirmation,
+          a.message_confirmation, a.message_succes, a.motif_obligatoire, a.documents_requis
+        FROM workflow.instances i
+        JOIN workflow.transitions t
+          ON t.version_id = i.version_id AND t.node_source_id = i.node_actif_id
+        JOIN workflow.actions a ON a.id = t.action_id
+        WHERE i.id = ? AND a.actif AND a.supprime_le IS NULL
+        ORDER BY a.ordre, a.id
         """,
-        (rs, n) -> new OnboardingDtos.WorkflowAction(rs.getString(1), rs.getString(2),
-            rs.getBoolean(3)), instanceId);
+        (rs, n) -> new OnboardingDtos.WorkflowAction(
+            rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getString(4), rs.getString(5),
+            rs.getString(6), rs.getString(7), rs.getBoolean(8), rs.getString(9), rs.getString(10),
+            rs.getBoolean(11), rs.getBoolean(12)), instanceId);
   }
 
   private static String clean(String value) {

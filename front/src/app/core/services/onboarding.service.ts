@@ -13,6 +13,7 @@ import {
   OnboardingTask,
   TaskActionInput,
   WorkflowDefinition,
+  WorkflowStudio,
 } from '../models/onboarding.models';
 import { RuntimeConfigService } from './runtime-config.service';
 
@@ -194,7 +195,82 @@ export class OnboardingService {
 
   actOnTask(id: number | string, body: TaskActionInput) {
     return this.http
-      .post<Envelope<OnboardingTask>>(`${this.onboardingUrl}/taches/${id}/actions`, body)
+      .post<Envelope<Candidature>>(`${this.onboardingUrl}/taches/${id}/actions`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  actOnCandidature(id: number | string, body: TaskActionInput) {
+    return this.http
+      .post<Envelope<Candidature>>(`${this.onboardingUrl}/candidatures/${id}/actions`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  decideDocument(id: number | string, typeCode: string, body: { decision: string; commentaire?: string }) {
+    return this.http
+      .post<Envelope<Candidature>>(
+        `${this.onboardingUrl}/candidatures/${id}/documents/${encodeURIComponent(typeCode)}/decision`,
+        body
+      )
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  workflowStudio() {
+    return this.http
+      .get<Envelope<WorkflowStudio>>(`${this.workflowUrl}/studio`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  createWorkflow(body: { code?: string; nom: string; description?: string; type_dossier?: string }) {
+    return this.http
+      .post<Envelope<WorkflowStudio>>(`${this.workflowUrl}/definitions`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  saveWorkflow(id: number, body: { nom: string; description?: string; type_dossier?: string }) {
+    return this.http
+      .put<Envelope<WorkflowStudio>>(`${this.workflowUrl}/definitions/${id}/fiche`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  saveStep(workflowId: number, body: unknown) {
+    return this.http
+      .post<Envelope<WorkflowStudio>>(`${this.workflowUrl}/definitions/${workflowId}/etapes`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  updateStep(id: number, body: unknown) {
+    return this.http
+      .put<Envelope<WorkflowStudio>>(`${this.workflowUrl}/etapes/${id}`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  deactivateStep(id: number) {
+    return this.http
+      .delete<Envelope<WorkflowStudio>>(`${this.workflowUrl}/etapes/${id}`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  reorderSteps(workflowId: number, codes: string[]) {
+    return this.http
+      .post<Envelope<WorkflowStudio>>(`${this.workflowUrl}/definitions/${workflowId}/ordre`, { codes })
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  saveAction(stepId: number, body: unknown) {
+    return this.http
+      .post<Envelope<WorkflowStudio>>(`${this.workflowUrl}/etapes/${stepId}/actions`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  updateAction(id: number, body: unknown) {
+    return this.http
+      .put<Envelope<WorkflowStudio>>(`${this.workflowUrl}/actions/${id}`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  deactivateAction(id: number) {
+    return this.http
+      .delete<Envelope<WorkflowStudio>>(`${this.workflowUrl}/actions/${id}`)
       .pipe(map((value) => this.unwrap(value)));
   }
 

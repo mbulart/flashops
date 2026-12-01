@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Candidature, CandidatureDocument } from '../../core/models/onboarding.models';
+import { Candidature, CandidatureDocument, WorkflowAction } from '../../core/models/onboarding.models';
 import { AuthService } from '../../core/services/auth.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -23,7 +25,7 @@ interface DocPreview {
 @Component({
   selector: 'app-onboarding-candidature-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
   template: `
     <app-page-header [title]="item()?.reference || 'Candidature'" subtitle="Détail du dossier">
       <div actions class="d-flex flex-wrap gap-2">
@@ -66,11 +68,30 @@ interface DocPreview {
           <strong>{{ (c.soumis_le | date:'dd/MM/yyyy HH:mm') || '—' }}</strong>
         </article>
       </div>
+      @if ((c.etapes || []).length) {
+        <div class="parcours" aria-label="Progression du workflow">
+          @for (step of c.etapes || []; track step.code) {
+            <article [class.is-current]="step.actuelle" [class.is-done]="step.franchie">
+              <i [style.background]="step.couleur || '#d0d0d0'"></i>
+              <span>{{ step.libelle }}</span>
+            </article>
+          }
+        </div>
+      }
       @if (canTreat() && (c.actions_disponibles || []).length) {
         <app-section-card title="Actions disponibles">
           <div class="d-flex flex-wrap gap-2">
             @for (action of c.actions_disponibles || []; track action.code) {
-              <button class="btn btn-primary btn-sm" [title]="action.commentaire_requis ? 'Un commentaire sera requis dans la tâche' : ''">{{ action.libelle }}</button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                [style.background]="action.couleur || '#191919'"
+                [style.color]="ink(action.couleur)"
+                (click)="openAction(action)"
+              >
+                @if (action.icone) { <i class="bi me-1" [ngClass]="action.icone"></i> }
+                {{ action.texte_bouton || action.libelle }}
+              </button>
             }
           </div>
         </app-section-card>
@@ -189,8 +210,12 @@ interface DocPreview {
                         <i class="bi bi-eye me-1"></i>Voir
                       </button>
                     }
+                    @if (canTreat() && doc.a_fichier && doc.statut !== 'conforme') {
+                      <button type="button" class="btn btn-outline-success btn-sm" [disabled]="acting()" (click)="validateDocument(doc)">Valider</button>
+                      <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="acting()" (click)="rejectDocument(doc)">Rejeter</button>
+                    }
                     <em class="pill" [ngClass]="tone(doc.statut || (doc.a_fichier ? 'fourni' : 'a_fournir'))">
-                      {{ label(doc.statut, doc.a_fichier ? 'Fourni' : 'À fournir') }}
+                      {{ docLabel(doc) }}
                     </em>
                   </div>
                 </div>
@@ -213,6 +238,30 @@ interface DocPreview {
           }
         }
       </app-section-card>
+    }
+    @if (pendingAction(); as action) {
+      <div class="file-modal" role="dialog" aria-modal="true" (click)="closeAction()">
+        <form class="action-dialog" (click)="$event.stopPropagation()" (ngSubmit)="confirmAction()">
+          <header>
+            <strong>{{ action.texte_bouton || action.libelle }}</strong>
+            <button type="button" class="btn-close" aria-label="Fermer" (click)="closeAction()"></button>
+          </header>
+          @if (action.message_confirmation) { <p>{{ action.message_confirmation }}</p> }
+          @if (action.documents_requis) { <p class="hint">Les documents obligatoires doivent être validés.</p> }
+          <label>
+            {{ action.motif_requis ? 'Motif' : 'Commentaire' }}
+            @if (action.commentaire_requis) { <em>obligatoire</em> }
+            <textarea class="form-control" rows="4" name="commentaire" [(ngModel)]="commentaire"></textarea>
+          </label>
+          @if (actionError()) { <p class="hint is-ko">{{ actionError() }}</p> }
+          <footer>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeAction()">Annuler</button>
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="acting() || (action.commentaire_requis && !commentaire.trim())">
+              {{ acting() ? 'Traitement…' : 'Confirmer' }}
+            </button>
+          </footer>
+        </form>
+      </div>
     }
     @if (preview(); as file) {
       <div class="file-modal" role="dialog" aria-modal="true" aria-labelledby="doc-preview-title" (click)="closePreview()">
@@ -254,6 +303,11 @@ interface DocPreview {
     .mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
     .meter{display:block;height:.28rem;margin-top:.45rem;border-radius:999px;background:#f0e7b0;overflow:hidden}
     .meter b{display:block;height:100%;background:#ffd500}
+    .parcours{display:flex;gap:.5rem;overflow:auto;margin:0 0 1rem;padding-bottom:.2rem}
+    .parcours article{display:grid;justify-items:center;gap:.3rem;min-width:7.5rem;flex:1;text-align:center;color:var(--bs-secondary-color);font-size:.75rem}
+    .parcours i{width:.7rem;height:.7rem;border-radius:50%;display:block;box-shadow:0 0 0 4px #f6f6f4}
+    .parcours .is-done{color:#146c36}.parcours .is-current{color:#191919;font-weight:700}
+    .parcours .is-current i{box-shadow:0 0 0 4px #fff4c2}
     .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
     .span-2{grid-column:span 2}
     .tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}
@@ -275,6 +329,12 @@ interface DocPreview {
     .file-dialog header div{display:grid}
     .file-dialog header small{color:var(--bs-secondary-color)}
     .file-dialog footer{border-top:1px solid var(--bs-border-color);justify-content:flex-end}
+    .action-dialog{width:min(520px,100%);background:var(--bs-body-bg);border-radius:.75rem;padding:1rem;display:grid;gap:.75rem}
+    .action-dialog header,.action-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+    .action-dialog label{display:grid;gap:.3rem;font-size:.82rem;font-weight:650}
+    .action-dialog em{font-style:normal;color:#9b2c2c;font-weight:600}
+    .hint{margin:0;color:var(--bs-secondary-color);font-size:.85rem}
+    .hint.is-ko{color:#9b2c2c}
     .file-stage{flex:1;min-height:240px;background:#f3f3f1;display:flex;align-items:center;justify-content:center}
     .file-stage img,.file-stage iframe{width:100%;height:min(68vh,640px);border:0;object-fit:contain;background:#fff}
     .file-stage p{margin:0;color:var(--bs-secondary-color)}
@@ -294,7 +354,11 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
   readonly loading = signal(true);
   readonly deleting = signal(false);
   readonly previewBusy = signal(false);
+  readonly acting = signal(false);
+  readonly pendingAction = signal<WorkflowAction | null>(null);
+  readonly actionError = signal('');
   readonly preview = signal<DocPreview | null>(null);
+  commentaire = '';
   readonly previewUrl = computed<SafeResourceUrl | null>(() => {
     const file = this.preview();
     return file?.kind === 'pdf' ? this.sanitizer.bypassSecurityTrustResourceUrl(file.url) : null;
@@ -325,7 +389,61 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    this.closePreview();
+    if (this.pendingAction()) this.closeAction();
+    else this.closePreview();
+  }
+
+  openAction(action: WorkflowAction): void {
+    this.commentaire = '';
+    this.actionError.set('');
+    this.pendingAction.set(action);
+  }
+
+  closeAction(): void {
+    if (this.acting()) return;
+    this.pendingAction.set(null);
+  }
+
+  async confirmAction(): Promise<void> {
+    const action = this.pendingAction();
+    const id = this.item()?.id;
+    if (!action || !id) return;
+    this.acting.set(true);
+    this.actionError.set('');
+    try {
+      const updated = await firstValueFrom(this.service.actOnCandidature(id, {
+        action: action.code,
+        commentaire: this.commentaire.trim() || undefined,
+      }));
+      this.item.set(updated);
+      this.pendingAction.set(null);
+      this.toast.success(action.message_succes || 'Action enregistrée.');
+    } catch (error) {
+      this.actionError.set(this.httpMessage(error, 'L’action n’a pas pu être enregistrée.'));
+    } finally {
+      this.acting.set(false);
+    }
+  }
+
+  async validateDocument(doc: CandidatureDocument): Promise<void> {
+    await this.decideDocument(doc, 'valide');
+  }
+
+  async rejectDocument(doc: CandidatureDocument): Promise<void> {
+    const motif = window.prompt('Motif du rejet');
+    if (!motif || !motif.trim()) return;
+    await this.decideDocument(doc, 'rejete', motif.trim());
+  }
+
+  ink(color?: string): string {
+    return ['#ffd500', '#e0a100', '#f0e7b0', '#fff4c2'].includes((color || '').toLowerCase()) ? '#191919' : '#fff';
+  }
+
+  docLabel(doc: CandidatureDocument): string {
+    if (doc.statut === 'conforme') return 'Validé';
+    if (doc.statut === 'non_conforme') return 'Non conforme';
+    if (doc.statut === 'a_remplacer') return 'À remplacer';
+    return this.label(doc.statut, doc.a_fichier ? 'Fourni' : 'À fournir');
   }
 
   async openPreview(doc: CandidatureDocument): Promise<void> {
@@ -370,8 +488,8 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
 
   tone(value: string | null | undefined): string {
     const key = (value || '').trim().toLocaleLowerCase('fr-FR');
-    if (['approuvee', 'acceptee', 'valide', 'validé', 'fourni'].includes(key)) return 'is-ok';
-    if (['rejetee', 'rejete', 'rejeté'].includes(key)) return 'is-ko';
+    if (['approuvee', 'acceptee', 'valide', 'validé', 'fourni', 'conforme'].includes(key)) return 'is-ok';
+    if (['rejetee', 'rejete', 'rejeté', 'non_conforme'].includes(key)) return 'is-ko';
     if (['en_cours', 'soumise', 'complement', 'complément'].includes(key)) return 'is-wait';
     return 'is-muted';
   }
@@ -392,6 +510,28 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
   place(...parts: Array<string | null | undefined>): string {
     const text = parts.map((part) => (part || '').trim()).filter(Boolean).join(' · ');
     return text || '—';
+  }
+
+  private async decideDocument(doc: CandidatureDocument, decision: string, commentaire?: string): Promise<void> {
+    const id = this.item()?.id;
+    if (!id) return;
+    this.acting.set(true);
+    try {
+      this.item.set(await firstValueFrom(this.service.decideDocument(id, doc.type_code, { decision, commentaire })));
+      this.toast.success(decision === 'valide' ? 'Document validé.' : 'Document rejeté.');
+    } catch (error) {
+      this.toast.error(this.httpMessage(error, 'La décision n’a pas pu être enregistrée.'));
+    } finally {
+      this.acting.set(false);
+    }
+  }
+
+  private httpMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error as { error?: string } | null;
+      if (body && typeof body.error === 'string' && body.error) return body.error;
+    }
+    return fallback;
   }
 
   async deleteCandidature(): Promise<void> {

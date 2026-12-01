@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Candidature, OnboardingOption, OnboardingReferentiels, WorkflowDefinition } from '../../core/models/onboarding.models';
@@ -14,7 +15,7 @@ type AdminTab = 'referentiels' | 'workflows' | 'indicateurs';
 @Component({
   selector: 'app-onboarding-admin',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
   template: `
     <app-page-header title="Administration onboarding" subtitle="Référentiels, workflows et indicateurs" />
     <nav class="nav nav-tabs mb-3">
@@ -36,7 +37,10 @@ type AdminTab = 'referentiels' | 'workflows' | 'indicateurs';
           } @empty { <app-section-card><p class="text-muted mb-0">Aucun référentiel disponible.</p></app-section-card> }
         }
         @case ('workflows') {
-          <app-section-card title="Définitions et versions" [noPadding]="true">
+          <app-section-card title="Définitions et versions" subtitle="La conception se fait dans le module Workflows.">
+            <a routerLink="/onboarding/workflows" class="btn btn-primary btn-sm mb-3">Ouvrir le concepteur</a>
+          </app-section-card>
+          <app-section-card title="Versions publiées" [noPadding]="true">
             <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Workflow</th><th>Version</th><th>Statut</th><th>Nœuds</th><th>Mise à jour</th></tr></thead>
               <tbody>@for (workflow of workflows(); track workflow.id) {
                 <tr><td><strong>{{ workflow.libelle }}</strong><small class="d-block text-muted font-monospace">{{ workflow.code }}</small></td><td>v{{ workflow.version || 1 }}</td><td><span class="badge text-bg-light border">{{ workflow.statut || '—' }}</span></td><td>{{ (workflow.nodes || []).length }}<small class="d-block text-muted">{{ nodeLabels(workflow) }}</small></td><td>{{ (workflow.updated_at | date:'dd/MM/yyyy') || '—' }}</td></tr>

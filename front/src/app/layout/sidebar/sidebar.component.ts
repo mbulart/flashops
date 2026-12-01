@@ -246,6 +246,12 @@ export class SidebarComponent implements OnInit {
           permission: 'onboarding.taches.lire',
         },
         {
+          label: 'Workflows',
+          path: '/onboarding/workflows',
+          icon: 'bi bi-diagram-3',
+          permission: ['onboarding.admin', 'workflow.admin'],
+        },
+        {
           label: 'Administration',
           path: '/onboarding/admin',
           icon: 'bi bi-sliders',

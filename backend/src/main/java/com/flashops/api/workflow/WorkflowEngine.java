@@ -39,47 +39,66 @@ public class WorkflowEngine {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "action requise");
     }
     WorkflowRepository.TaskContext task = workflows.lockOpenTask(taskId);
-    requireActor(userId);
     WorkflowRepository.Transition transition =
         workflows.transition(task.versionId(), task.currentNodeId(), input.action());
+    requireActor(userId, transition);
     if (transition.commentRequired()
         && (input.commentaire() == null || input.commentaire().isBlank())) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "commentaire requis");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "un commentaire ou un motif est requis");
+    }
+    if (transition.documentsRequired()) {
+      var missing = onboarding.missingValidatedDocuments(task.candidatureId());
+      if (!missing.isEmpty()) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Transition impossible : documents obligatoires non validés — " + String.join(", ", missing));
+      }
     }
 
-    workflows.closeTask(taskId, userId);
-    workflows.move(task.instanceId(), transition);
-    if (isTaskNode(transition.destinationType())) {
-      workflows.openTask(task.instanceId(), transition.destinationId());
+    boolean stay = "note".equalsIgnoreCase(transition.typeAction())
+        || transition.destinationId() == task.currentNodeId();
+    if (!stay) {
+      workflows.closeTask(taskId, userId);
+      workflows.move(task.instanceId(), transition);
+      if (isTaskNode(transition.destinationType())) {
+        workflows.openTask(task.instanceId(), transition.destinationId());
+      }
+      switch (transition.destinationType()) {
+        case "fin_ok" -> onboarding.updateStatus(task.candidatureId(), "approuvee");
+        case "fin_ko" -> onboarding.updateStatus(task.candidatureId(), "rejetee");
+        case "attente" -> onboarding.updateStatus(task.candidatureId(), "complement");
+        default -> onboarding.updateStatus(task.candidatureId(), "en_cours");
+      }
     }
     workflows.log(task.instanceId(), taskId, transition, task.currentNodeId(), userId,
         input.commentaire());
-    switch (transition.destinationType()) {
-      case "fin_ok" -> onboarding.updateStatus(task.candidatureId(), "approuvee");
-      case "fin_ko" -> onboarding.updateStatus(task.candidatureId(), "rejetee");
-      case "attente" -> onboarding.updateStatus(task.candidatureId(), "complement");
-      default -> onboarding.updateStatus(task.candidatureId(), "en_cours");
-    }
     String note = null;
     if (transition.commentRequired()
         && input.commentaire() != null
         && !input.commentaire().isBlank()) {
       note = input.commentaire().trim();
     }
-    return new ActOutcome(task.candidatureId(), note);
+    boolean notify = transition.notify() && !"note".equalsIgnoreCase(transition.typeAction());
+    return new ActOutcome(task.candidatureId(), note, notify);
   }
 
-  public record ActOutcome(long candidatureId, String noteDemandeur) {}
+  public record ActOutcome(long candidatureId, String noteDemandeur, boolean notify) {}
 
-  private void requireActor(int userId) {
+  private void requireActor(int userId, WorkflowRepository.Transition transition) {
     WorkflowRepository.UserAccess access = workflows.access(userId);
     String email = access.email() == null ? "" : access.email().trim();
     if ("SUPER_ADMIN".equals(access.role())
         || OnboardingMailService.PROCESSOR_EMAIL.equalsIgnoreCase(email)) {
       return;
     }
+    String roles = transition.roles();
+    if (roles != null) {
+      for (String role : roles.split(",")) {
+        if (role.trim().equalsIgnoreCase(access.role())) return;
+      }
+    }
     throw new ResponseStatusException(
-        HttpStatus.FORBIDDEN, "traitement réservé au responsable onboarding");
+        HttpStatus.FORBIDDEN, "vous n'êtes pas autorisé à exécuter cette action");
   }
 
   private static boolean isTaskNode(String type) {

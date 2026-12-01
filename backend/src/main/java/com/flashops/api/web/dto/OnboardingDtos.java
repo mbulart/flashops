@@ -65,10 +65,34 @@ public final class OnboardingDtos {
   public record WorkflowHistorique(
       String etape, String action, String commentaire, String acteur, OffsetDateTime date) {}
 
+  public record EtapeParcours(
+      String code,
+      String libelle,
+      String couleur,
+      String icone,
+      boolean actuelle,
+      boolean franchie,
+      boolean terminale) {}
+
   public record WorkflowAction(
       String code,
       String libelle,
-      @JsonProperty("commentaire_requis") boolean commentaireRequis) {}
+      @JsonProperty("commentaire_requis") boolean commentaireRequis,
+      @JsonProperty("texte_bouton") String texteBouton,
+      String icone,
+      String couleur,
+      @JsonProperty("type_action") String typeAction,
+      boolean confirmation,
+      @JsonProperty("message_confirmation") String messageConfirmation,
+      @JsonProperty("message_succes") String messageSucces,
+      @JsonProperty("motif_requis") boolean motifRequis,
+      @JsonProperty("documents_requis") boolean documentsRequis) {
+
+    public WorkflowAction(String code, String libelle, boolean commentaireRequis) {
+      this(code, libelle, commentaireRequis, libelle, null, null, "transition",
+          false, null, null, false, false);
+    }
+  }
 
   public record CandidatureDraft(
       String email,
@@ -97,7 +121,8 @@ public final class OnboardingDtos {
       @JsonProperty("actions_disponibles") List<WorkflowAction> actionsDisponibles,
       @JsonProperty("cree_le") OffsetDateTime creeLe,
       @JsonProperty("modifie_le") OffsetDateTime modifieLe,
-      @JsonProperty("soumis_le") OffsetDateTime soumisLe) {}
+      @JsonProperty("soumis_le") OffsetDateTime soumisLe,
+      List<EtapeParcours> etapes) {}
 
   public record CandidaturePage(List<Candidature> items, long total, int page, int size) {}
 

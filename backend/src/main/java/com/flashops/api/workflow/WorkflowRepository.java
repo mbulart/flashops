@@ -14,7 +14,8 @@ public class WorkflowRepository {
   public record Version(long id, long startNodeId) {}
   public record Transition(
       long id, long destinationId, String destinationCode, String destinationName,
-      String destinationType, String actionCode, String actionLabel, boolean commentRequired) {}
+      String destinationType, String actionCode, String actionLabel, boolean commentRequired,
+      boolean documentsRequired, boolean notify, String roles, String typeAction) {}
   public record TaskContext(
       long taskId, long instanceId, long candidatureId, long versionId, long currentNodeId,
       String assignedRole, Integer assignedUserId) {}
@@ -57,14 +58,17 @@ public class WorkflowRepository {
     return jdbc.query(
             """
             SELECT t.id,nd.id,nd.code,coalesce(nd.libelle_candidat,nd.nom),nd.type_node,
-              a.code,a.libelle,a.commentaire_obligatoire
+              a.code,a.libelle,(a.commentaire_obligatoire OR a.motif_obligatoire),
+              a.documents_requis,a.notifier,a.roles,a.type_action
             FROM workflow.transitions t JOIN workflow.nodes nd ON nd.id=t.node_dest_id
             JOIN workflow.actions a ON a.id=t.action_id
             WHERE t.version_id=? AND t.node_source_id=? AND upper(a.code)=upper(?)
+              AND a.actif AND a.supprime_le IS NULL
             """,
             (rs, n) -> new Transition(rs.getLong(1), rs.getLong(2), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7),
-                rs.getBoolean(8)), versionId, nodeId, actionCode)
+                rs.getBoolean(8), rs.getBoolean(9), rs.getBoolean(10), rs.getString(11),
+                rs.getString(12)), versionId, nodeId, actionCode)
         .stream().findFirst()
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "action indisponible"));
   }
@@ -189,12 +193,50 @@ public class WorkflowRepository {
   private List<OnboardingDtos.WorkflowAction> availableActions(long instanceId) {
     return jdbc.query(
         """
-        SELECT a.code,a.libelle,a.commentaire_obligatoire FROM workflow.instances i
+        SELECT a.code,a.libelle,(a.commentaire_obligatoire OR a.motif_obligatoire),
+          coalesce(a.texte_bouton,a.libelle),a.icone,a.couleur,a.type_action,a.confirmation,
+          a.message_confirmation,a.message_succes,a.motif_obligatoire,a.documents_requis
+        FROM workflow.instances i
         JOIN workflow.transitions tr ON tr.version_id=i.version_id
           AND tr.node_source_id=i.node_actif_id
-        JOIN workflow.actions a ON a.id=tr.action_id WHERE i.id=? ORDER BY a.id
-        """, (rs, n) -> new OnboardingDtos.WorkflowAction(
-            rs.getString(1), rs.getString(2), rs.getBoolean(3)), instanceId);
+        JOIN workflow.actions a ON a.id=tr.action_id
+        WHERE i.id=? AND a.actif AND a.supprime_le IS NULL
+        ORDER BY a.ordre,a.id
+        """, (rs, n) -> actionOf(rs), instanceId);
+  }
+
+  private static OnboardingDtos.WorkflowAction actionOf(java.sql.ResultSet rs) throws java.sql.SQLException {
+    return new OnboardingDtos.WorkflowAction(
+        rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getString(4), rs.getString(5),
+        rs.getString(6), rs.getString(7), rs.getBoolean(8), rs.getString(9), rs.getString(10),
+        rs.getBoolean(11), rs.getBoolean(12));
+  }
+
+  public long openTaskId(long candidatureId) {
+    return jdbc.query(
+            """
+            SELECT t.id FROM workflow.tasks t
+            JOIN workflow.instances i ON i.id=t.instance_id
+            WHERE i.domaine='onboarding' AND i.dossier_id=?
+              AND t.statut IN ('ouverte','en_cours')
+            ORDER BY t.id DESC LIMIT 1
+            """,
+            (rs, n) -> rs.getLong(1), candidatureId)
+        .stream().findFirst()
+        .orElseThrow(() -> new ResponseStatusException(
+            HttpStatus.CONFLICT, "aucune action disponible sur ce dossier"));
+  }
+
+  public void logDocument(long candidatureId, int userId, String code, String label, String comment) {
+    jdbc.update(
+        """
+        INSERT INTO workflow.action_logs
+          (instance_id, action_code, action_libelle, node_avant_id, node_apres_id,
+           utilisateur_id, commentaire)
+        SELECT i.id, ?, ?, i.node_actif_id, i.node_actif_id, ?, ?
+        FROM workflow.instances i
+        WHERE i.domaine='onboarding' AND i.dossier_id=?
+        """, code, label, userId, comment, candidatureId);
   }
 
   public List<WorkflowDtos.Definition> definitions() {

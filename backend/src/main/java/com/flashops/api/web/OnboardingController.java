@@ -3,6 +3,7 @@ package com.flashops.api.web;
 import com.flashops.api.admin.PermissionGuard;
 import com.flashops.api.onboarding.OnboardingService;
 import com.flashops.api.web.dto.OnboardingDtos;
+import com.flashops.api.web.dto.WorkflowDtos;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.io.FileSystemResource;
@@ -89,5 +90,26 @@ public class OnboardingController {
     int userId = AuthSupport.currentUserId();
     permissions.require(userId, "onboarding.taches.agir");
     return Map.of("data", onboarding.act(id, userId, body));
+  }
+
+  @PostMapping("/candidatures/{id}/actions")
+  public Map<String, OnboardingDtos.Candidature> actOnCandidature(
+      @PathVariable long id, @RequestBody OnboardingDtos.TaskActionInput body) {
+    int userId = AuthSupport.currentUserId();
+    permissions.require(userId, "onboarding.taches.agir");
+    return Map.of("data", onboarding.actOnCandidature(id, userId, body));
+  }
+
+  @PostMapping("/candidatures/{id}/documents/{typeCode}/decision")
+  public Map<String, OnboardingDtos.Candidature> decideDocument(
+      @PathVariable long id,
+      @PathVariable String typeCode,
+      @RequestBody WorkflowDtos.DocumentDecision body) {
+    int userId = AuthSupport.currentUserId();
+    permissions.require(userId, "onboarding.taches.agir");
+    return Map.of("data", onboarding.decideDocument(
+        id, typeCode, userId,
+        body == null ? null : body.decision(),
+        body == null ? null : body.commentaire()));
   }
 }

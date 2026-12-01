@@ -210,9 +210,37 @@ public class OnboardingService {
   public OnboardingDtos.Candidature act(
       long taskId, int userId, OnboardingDtos.TaskActionInput input) {
     WorkflowEngine.ActOutcome outcome = engine.act(taskId, userId, input);
-    mail.notifyProgress(
-        onboarding.get(outcome.candidatureId(), false, true), userId, outcome.noteDemandeur());
+    if (outcome.notify()) {
+      mail.notifyProgress(
+          onboarding.get(outcome.candidatureId(), false, true), userId, outcome.noteDemandeur());
+    }
     return onboarding.get(outcome.candidatureId(), true, false);
+  }
+
+  public OnboardingDtos.Candidature actOnCandidature(
+      long candidatureId, int userId, OnboardingDtos.TaskActionInput input) {
+    return act(workflows.openTaskId(candidatureId), userId, input);
+  }
+
+  @Transactional
+  public OnboardingDtos.Candidature decideDocument(
+      long candidatureId, String typeCode, int userId, String decision, String commentaire) {
+    String statut = switch (decision == null ? "" : decision.trim().toLowerCase()) {
+      case "valide", "conforme" -> "conforme";
+      case "rejete", "rejeté", "non_conforme" -> "non_conforme";
+      default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "décision invalide");
+    };
+    if ("non_conforme".equals(statut) && (commentaire == null || commentaire.isBlank())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "le motif de rejet est requis");
+    }
+    String note = commentaire == null || commentaire.isBlank() ? null : commentaire.trim();
+    onboarding.decideDocument(candidatureId, typeCode, statut, note, userId);
+    workflows.logDocument(
+        candidatureId, userId,
+        "conforme".equals(statut) ? "DOCUMENT_VALIDE" : "DOCUMENT_REJETE",
+        "conforme".equals(statut) ? "Document validé" : "Document rejeté",
+        typeCode + (commentaire == null || commentaire.isBlank() ? "" : " — " + commentaire.trim()));
+    return onboarding.get(candidatureId, true, false);
   }
 
   private void requireToken(long id, String token, boolean draftOnly) {

@@ -128,6 +128,14 @@ export const routes: Routes = [
         canActivate: [permissionGuard('onboarding.taches.lire')],
       },
       {
+        path: 'onboarding/workflows',
+        loadComponent: () =>
+          import('./pages/onboarding/workflow-studio.page').then(
+            (m) => m.WorkflowStudioPageComponent
+          ),
+        canActivate: [permissionAnyGuard('onboarding.admin', 'workflow.admin')],
+      },
+      {
         path: 'onboarding/admin',
         loadComponent: () =>
           import('./pages/onboarding/onboarding-admin.page').then(

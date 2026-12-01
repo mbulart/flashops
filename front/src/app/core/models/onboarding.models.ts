@@ -70,6 +70,25 @@ export interface WorkflowAction {
   code: string;
   libelle: string;
   commentaire_requis?: boolean;
+  texte_bouton?: string;
+  icone?: string;
+  couleur?: string;
+  type_action?: string;
+  confirmation?: boolean;
+  message_confirmation?: string;
+  message_succes?: string;
+  motif_requis?: boolean;
+  documents_requis?: boolean;
+}
+
+export interface EtapeParcours {
+  code: string;
+  libelle: string;
+  couleur?: string;
+  icone?: string;
+  actuelle?: boolean;
+  franchie?: boolean;
+  terminale?: boolean;
 }
 
 export interface WorkflowHistorique {
@@ -98,6 +117,7 @@ export interface Candidature {
   documents: CandidatureDocument[];
   workflow_historique?: WorkflowHistorique[];
   actions_disponibles?: WorkflowAction[];
+  etapes?: EtapeParcours[];
   cree_le?: string;
   modifie_le?: string;
   soumis_le?: string;
@@ -167,4 +187,66 @@ export interface WorkflowDefinition {
   statut?: string;
   nodes?: WorkflowNode[];
   updated_at?: string;
+}
+
+export interface WorkflowRole {
+  code: string;
+  libelle: string;
+}
+
+export interface WorkflowActionConfig {
+  id: number;
+  code: string;
+  libelle: string;
+  description?: string;
+  texte_bouton?: string;
+  icone?: string;
+  couleur?: string;
+  type_action?: string;
+  ordre?: number;
+  actif?: boolean;
+  confirmation?: boolean;
+  message_confirmation?: string;
+  message_succes?: string;
+  message_erreur?: string;
+  commentaire_requis?: boolean;
+  motif_requis?: boolean;
+  documents_requis?: boolean;
+  notifier?: boolean;
+  roles?: string;
+  destination_code?: string;
+}
+
+export interface WorkflowStep {
+  id: number;
+  code: string;
+  libelle: string;
+  description?: string;
+  type: string;
+  icone?: string;
+  couleur?: string;
+  ordre?: number;
+  actif?: boolean;
+  initiale?: boolean;
+  terminale?: boolean;
+  delai_heures?: number | null;
+  roles?: string;
+  actions?: WorkflowActionConfig[];
+}
+
+export interface WorkflowStudioItem {
+  id: number;
+  code: string;
+  libelle: string;
+  description?: string;
+  statut?: string;
+  type_dossier?: string;
+  version?: number;
+  version_id?: number;
+  etapes?: WorkflowStep[];
+}
+
+export interface WorkflowStudio {
+  workflows: WorkflowStudioItem[];
+  roles: WorkflowRole[];
 }

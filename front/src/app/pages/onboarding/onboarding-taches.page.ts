@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -30,7 +31,7 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
               <td>
                 @if (canTreat()) {
                   <div class="d-flex gap-1 flex-wrap">@for (action of task.actions_disponibles || []; track action.code) {
-                    <button class="btn btn-outline-dark btn-sm" (click)="openAction(task, action)">{{ action.libelle }}</button>
+                    <button class="btn btn-outline-dark btn-sm" (click)="openAction(task, action)">{{ action.texte_bouton || action.libelle }}</button>
                   }</div>
                 } @else {
                   <span class="text-muted">Lecture seule</span>
@@ -87,8 +88,11 @@ export class OnboardingTachesPageComponent implements OnInit {
     this.acting.set(true);
     try {
       await firstValueFrom(this.service.actOnTask(task.id, { action: action.code, commentaire: this.commentaire.trim() || undefined }));
-      this.toast.success('Action enregistrée.'); this.closeAction(); await this.load();
-    } catch { this.toast.error('L’action n’a pas pu être enregistrée.'); }
+      this.toast.success(action.message_succes || 'Action enregistrée.'); this.closeAction(); await this.load();
+    } catch (error) {
+      const body = error instanceof HttpErrorResponse ? error.error as { error?: string } | null : null;
+      this.toast.error(body?.error || 'L’action n’a pas pu être enregistrée.');
+    }
     finally { this.acting.set(false); }
   }
 }
