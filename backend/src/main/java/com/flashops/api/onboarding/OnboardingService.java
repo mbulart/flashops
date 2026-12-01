@@ -178,8 +178,15 @@ public class OnboardingService {
   }
 
   public StoredFile openDocument(long id, String queryToken, String headerToken, String typeCode) {
-    String code = safeType(typeCode);
     requireToken(id, token(queryToken, headerToken), false);
+    return resolveDocument(id, safeType(typeCode));
+  }
+
+  public StoredFile openStaffDocument(long id, String typeCode) {
+    return resolveDocument(id, safeType(typeCode));
+  }
+
+  private StoredFile resolveDocument(long id, String code) {
     OnboardingDtos.FichierMeta meta = onboarding.fichier(id, code);
     if (meta == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "fichier introuvable");

@@ -5,7 +5,12 @@ import com.flashops.api.onboarding.OnboardingService;
 import com.flashops.api.web.dto.OnboardingDtos;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,6 +52,18 @@ public class OnboardingController {
   public Map<String, OnboardingDtos.Candidature> detail(@PathVariable long id) {
     permissions.require(AuthSupport.currentUserId(), "onboarding.candidatures.lire");
     return Map.of("data", onboarding.detail(id));
+  }
+
+  @GetMapping("/candidatures/{id}/documents/{typeCode}/fichier")
+  public ResponseEntity<Resource> document(
+      @PathVariable long id, @PathVariable String typeCode) {
+    permissions.require(AuthSupport.currentUserId(), "onboarding.candidatures.lire");
+    OnboardingService.StoredFile file = onboarding.openStaffDocument(id, typeCode);
+    String filename = file.filename().replace("\"", "");
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType(file.contentType()))
+        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+        .body(new FileSystemResource(file.path()));
   }
 
   @DeleteMapping("/candidatures/{id}")

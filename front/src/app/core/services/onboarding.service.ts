@@ -175,6 +175,13 @@ export class OnboardingService {
       .pipe(map((value) => this.unwrap(value)));
   }
 
+  downloadStaffDocument(id: number | string, typeCode: string) {
+    return this.http.get(
+      `${this.onboardingUrl}/candidatures/${id}/documents/${encodeURIComponent(typeCode)}/fichier`,
+      { responseType: 'blob' }
+    );
+  }
+
   deleteCandidature(id: number | string) {
     return this.http.delete<{ ok?: boolean }>(`${this.onboardingUrl}/candidatures/${id}`);
   }
