@@ -210,7 +210,7 @@ public class OnboardingService {
   public OnboardingDtos.Candidature act(
       long taskId, int userId, OnboardingDtos.TaskActionInput input) {
     WorkflowEngine.ActOutcome outcome = engine.act(taskId, userId, input);
-    if (outcome.notify()) {
+    if (outcome.shouldNotify()) {
       mail.notifyProgress(
           onboarding.get(outcome.candidatureId(), false, true), userId, outcome.noteDemandeur());
     }

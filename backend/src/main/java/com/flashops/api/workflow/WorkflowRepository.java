@@ -15,7 +15,7 @@ public class WorkflowRepository {
   public record Transition(
       long id, long destinationId, String destinationCode, String destinationName,
       String destinationType, String actionCode, String actionLabel, boolean commentRequired,
-      boolean documentsRequired, boolean notify, String roles, String typeAction) {}
+      boolean documentsRequired, boolean shouldNotify, String roles, String typeAction) {}
   public record TaskContext(
       long taskId, long instanceId, long candidatureId, long versionId, long currentNodeId,
       String assignedRole, Integer assignedUserId) {}

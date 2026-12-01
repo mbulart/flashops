@@ -78,11 +78,11 @@ public class WorkflowEngine {
         && !input.commentaire().isBlank()) {
       note = input.commentaire().trim();
     }
-    boolean notify = transition.notify() && !"note".equalsIgnoreCase(transition.typeAction());
-    return new ActOutcome(task.candidatureId(), note, notify);
+    boolean shouldNotify = transition.shouldNotify() && !"note".equalsIgnoreCase(transition.typeAction());
+    return new ActOutcome(task.candidatureId(), note, shouldNotify);
   }
 
-  public record ActOutcome(long candidatureId, String noteDemandeur, boolean notify) {}
+  public record ActOutcome(long candidatureId, String noteDemandeur, boolean shouldNotify) {}
 
   private void requireActor(int userId, WorkflowRepository.Transition transition) {
     WorkflowRepository.UserAccess access = workflows.access(userId);
