@@ -71,6 +71,9 @@ interface StudioDraft {
   selector: 'app-workflow-studio',
   standalone: true,
   imports: [CommonModule, FormsModule, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
+  host: {
+    '(document:click)': 'closeMenus()',
+  },
   template: `
     <app-page-header title="Workflows" subtitle="Étapes, actions et transitions configurables" />
     @if (loading()) {
@@ -97,45 +100,89 @@ interface StudioDraft {
                 <button type="button" class="btn btn-primary btn-sm" (click)="startStep()">Ajouter une étape</button>
               </div>
             </app-section-card>
-            @for (step of visibleSteps(current); track step.id; let index = $index) {
-              <app-section-card>
-                <div class="step-head">
-                  <div>
-                    <strong>
-                      <i class="bi me-1" [ngClass]="step.icone || 'bi-circle'" [style.color]="step.couleur || '#191919'"></i>
-                      {{ step.libelle }}
-                    </strong>
-                    <small class="d-block text-muted">{{ stepLabel(step.type) }} · {{ step.code }}{{ step.actif === false ? ' · inactive' : '' }}</small>
+            <div
+              class="steps"
+              (dragover)="onListDragOver($event)"
+              (drop)="onListDrop($event, current)"
+            >
+              @for (step of visibleSteps(current); track step.id; let index = $index) {
+                <section
+                  class="step"
+                  [class.is-dragging]="dragCode() === step.code"
+                  [class.is-over]="overCode() === step.code && dragCode() !== step.code"
+                  [class.is-open]="isExpanded(step.id)"
+                  [class.is-off]="step.actif === false"
+                  (dragover)="onStepDragOver($event, step)"
+                  (drop)="onStepDrop($event, current, step)"
+                >
+                  <div class="step-head">
+                    <button
+                      type="button"
+                      class="grip"
+                      title="Glisser pour réordonner"
+                      aria-label="Réordonner"
+                      draggable="true"
+                      (dragstart)="onDragStart($event, step)"
+                      (dragend)="onDragEnd()"
+                    >
+                      <i class="bi bi-grip-vertical"></i>
+                    </button>
+                    <button type="button" class="toggle" (click)="toggleStep(step.id)">
+                      <i class="bi chevron" [class.bi-chevron-down]="isExpanded(step.id)" [class.bi-chevron-right]="!isExpanded(step.id)"></i>
+                      <span class="mark" [style.background]="step.couleur || '#191919'"></span>
+                      <span class="titles">
+                        <strong>{{ step.libelle }}</strong>
+                        <small>{{ stepLabel(step.type) }} · {{ step.code }} · {{ (step.actions || []).length }} action(s){{ step.actif === false ? ' · inactive' : '' }}</small>
+                      </span>
+                    </button>
+                    <div class="menu" (click)="$event.stopPropagation()">
+                      <button type="button" class="btn btn-outline-secondary btn-sm icon" [attr.aria-expanded]="openMenu() === 'step-' + step.id" (click)="toggleMenu('step-' + step.id, $event)">
+                        <i class="bi bi-three-dots-vertical"></i>
+                      </button>
+                      @if (openMenu() === 'step-' + step.id) {
+                        <div class="menu-panel">
+                          <button type="button" (click)="editStep(step); closeMenus()">Modifier l’étape</button>
+                          <button type="button" (click)="startAction(step); closeMenus()">Ajouter une action</button>
+                          @if (step.actif !== false) {
+                            <button type="button" class="danger" (click)="disableStep(step); closeMenus()">Désactiver</button>
+                          }
+                        </div>
+                      }
+                    </div>
                   </div>
-                  <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="index === 0" (click)="move(current, step, -1)">↑</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="index === visibleSteps(current).length - 1" (click)="move(current, step, 1)">↓</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="editStep(step)">Modifier</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="startAction(step)">Action</button>
-                    @if (step.actif !== false) {
-                      <button type="button" class="btn btn-outline-danger btn-sm" (click)="disableStep(step)">Désactiver</button>
-                    }
-                  </div>
-                </div>
-                @if (step.description) { <p class="text-muted mb-2">{{ step.description }}</p> }
-                <div class="actions">
-                  @for (action of step.actions || []; track action.id) {
-                    <article [class.is-off]="action.actif === false">
-                      <div>
-                        <strong>{{ action.texte_bouton || action.libelle }}</strong>
-                        <small>{{ actionLabel(action.type_action) }}@if (action.destination_code) { → {{ action.destination_code }} }</small>
+                  @if (isExpanded(step.id)) {
+                    <div class="step-body">
+                      @if (step.description) { <p class="text-muted mb-2">{{ step.description }}</p> }
+                      <div class="actions">
+                        @for (action of step.actions || []; track action.id) {
+                          <article [class.is-off]="action.actif === false">
+                            <div>
+                              <strong>{{ action.texte_bouton || action.libelle }}</strong>
+                              <small>{{ actionLabel(action.type_action) }}@if (action.destination_code) { → {{ action.destination_code }} }</small>
+                            </div>
+                            <div class="menu" (click)="$event.stopPropagation()">
+                              <button type="button" class="btn btn-outline-secondary btn-sm icon" (click)="toggleMenu('action-' + action.id, $event)">
+                                <i class="bi bi-three-dots-vertical"></i>
+                              </button>
+                              @if (openMenu() === 'action-' + action.id) {
+                                <div class="menu-panel">
+                                  <button type="button" (click)="editAction(step, action); closeMenus()">Modifier</button>
+                                  @if (action.actif !== false) {
+                                    <button type="button" class="danger" (click)="disableAction(action); closeMenus()">Désactiver</button>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          </article>
+                        } @empty { <p class="text-muted mb-0">Aucune action.</p> }
                       </div>
-                      <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="editAction(step, action)">Modifier</button>
-                        @if (action.actif !== false) {
-                          <button type="button" class="btn btn-outline-danger btn-sm" (click)="disableAction(action)">Désactiver</button>
-                        }
-                      </div>
-                    </article>
-                  } @empty { <p class="text-muted mb-0">Aucune action.</p> }
-                </div>
-              </app-section-card>
-            }
+                    </div>
+                  }
+                </section>
+              } @empty {
+                <app-section-card><p class="text-muted mb-0">Aucune étape configurée.</p></app-section-card>
+              }
+            </div>
           } @else {
             <app-section-card><p class="text-muted mb-0">Sélectionnez un workflow ou créez-en un.</p></app-section-card>
           }
@@ -242,10 +289,31 @@ interface StudioDraft {
     .studio{display:grid;grid-template-columns:280px minmax(0,1fr);gap:1rem;align-items:start}
     .process{display:grid;width:100%;text-align:left;border:1px solid var(--bs-border-color);background:transparent;border-radius:.65rem;padding:.65rem .75rem;margin-bottom:.45rem}
     .process.active{border-color:#191919;background:#fff8d6}
-    .process small,.step-head small,.actions small{color:var(--bs-secondary-color)}
-    .step-head,.actions article{display:flex;justify-content:space-between;gap:.75rem;align-items:center}
+    .process small,.titles small,.actions small{color:var(--bs-secondary-color)}
+    .steps{display:grid;gap:.55rem}
+    .step{border:1px solid var(--bs-border-color);border-radius:.75rem;background:var(--bs-body-bg);overflow:visible}
+    .step.is-off{opacity:.72}
+    .step.is-dragging{opacity:.45}
+    .step.is-over{border-color:#ffd500;box-shadow:inset 0 0 0 1px #ffd500}
+    .step-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.35rem;align-items:center;padding:.55rem .65rem}
+    .grip,.toggle,.icon{border:0;background:transparent}
+    .grip{cursor:grab;color:var(--bs-secondary-color);padding:.2rem .15rem;font-size:1.1rem;line-height:1}
+    .grip:active{cursor:grabbing}
+    .toggle{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.55rem;align-items:center;text-align:left;padding:.15rem .2rem;min-width:0}
+    .toggle .chevron{color:var(--bs-secondary-color)}
+    .mark{width:.7rem;height:.7rem;border-radius:50%;display:inline-block}
+    .titles{display:grid;min-width:0}
+    .titles strong{font-size:.95rem;line-height:1.25}
+    .titles small{font-size:.75rem}
+    .menu{position:relative}
+    .icon{width:2rem;height:2rem;border:1px solid var(--bs-border-color)!important;border-radius:.45rem;display:inline-grid;place-items:center}
+    .menu-panel{position:absolute;right:0;top:calc(100% + .25rem);z-index:20;min-width:11rem;display:grid;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.55rem;box-shadow:0 12px 30px rgba(0,0,0,.12);padding:.25rem}
+    .menu-panel button{border:0;background:transparent;text-align:left;padding:.45rem .6rem;border-radius:.4rem;font-size:.85rem}
+    .menu-panel button:hover{background:#f6f6f4}
+    .menu-panel .danger{color:#9b2c2c}
+    .step-body{border-top:1px solid var(--bs-border-color);padding:.75rem .85rem 0.9rem}
     .actions{display:grid;gap:.45rem}
-    .actions article{border:1px solid var(--bs-border-color);border-radius:.6rem;padding:.55rem .7rem}
+    .actions article{display:flex;justify-content:space-between;gap:.75rem;align-items:center;border:1px solid var(--bs-border-color);border-radius:.6rem;padding:.55rem .7rem}
     .actions article div:first-child{display:grid}
     .actions article.is-off{opacity:.55}
     .mask{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:1.5rem;overflow:auto}
@@ -260,7 +328,7 @@ interface StudioDraft {
     .swatches button{width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid transparent}
     .swatches button.on{border-color:#191919}
     .error{color:#9b2c2c;margin:0}
-    @media(max-width:900px){.studio,.split{grid-template-columns:1fr}.step-head{align-items:flex-start;flex-direction:column}}
+    @media(max-width:900px){.studio,.split{grid-template-columns:1fr}}
   `,
 })
 export class WorkflowStudioPageComponent implements OnInit {
@@ -271,6 +339,10 @@ export class WorkflowStudioPageComponent implements OnInit {
   readonly studio = signal<WorkflowStudio | null>(null);
   readonly selectedId = signal<number | null>(null);
   readonly editor = signal<Editor | null>(null);
+  readonly openMenu = signal<string | null>(null);
+  readonly expanded = signal<Set<number>>(new Set());
+  readonly dragCode = signal<string | null>(null);
+  readonly overCode = signal<string | null>(null);
   readonly error = signal('');
   readonly stepTypes = STEP_TYPES;
   readonly actionTypes = ACTION_TYPES;
@@ -288,10 +360,78 @@ export class WorkflowStudioPageComponent implements OnInit {
 
   select(id: number): void {
     this.selectedId.set(id);
+    this.closeMenus();
   }
 
   visibleSteps(item: WorkflowStudioItem): WorkflowStep[] {
     return (item.etapes || []).filter((step) => step.type !== 'debut');
+  }
+
+  isExpanded(id: number): boolean {
+    return this.expanded().has(id);
+  }
+
+  toggleStep(id: number): void {
+    const next = new Set(this.expanded());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.expanded.set(next);
+  }
+
+  toggleMenu(id: string, event?: Event): void {
+    event?.stopPropagation();
+    this.openMenu.set(this.openMenu() === id ? null : id);
+  }
+
+  closeMenus(): void {
+    this.openMenu.set(null);
+  }
+
+  onDragStart(event: DragEvent, step: WorkflowStep): void {
+    this.dragCode.set(step.code);
+    this.overCode.set(step.code);
+    this.closeMenus();
+    event.dataTransfer?.setData('text/plain', step.code);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  }
+
+  onDragEnd(): void {
+    this.dragCode.set(null);
+    this.overCode.set(null);
+  }
+
+  onListDragOver(event: DragEvent): void {
+    if (!this.dragCode()) return;
+    event.preventDefault();
+  }
+
+  onStepDragOver(event: DragEvent, step: WorkflowStep): void {
+    if (!this.dragCode() || this.dragCode() === step.code) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.overCode.set(step.code);
+  }
+
+  async onStepDrop(event: DragEvent, item: WorkflowStudioItem, target: WorkflowStep): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+    const code = this.dragCode() || event.dataTransfer?.getData('text/plain') || '';
+    this.dragCode.set(null);
+    this.overCode.set(null);
+    if (!code || code === target.code) return;
+    await this.reorderByCode(item, code, target.code);
+  }
+
+  async onListDrop(event: DragEvent, item: WorkflowStudioItem): Promise<void> {
+    event.preventDefault();
+    const code = this.dragCode() || event.dataTransfer?.getData('text/plain') || '';
+    this.dragCode.set(null);
+    this.overCode.set(null);
+    if (!code) return;
+    const steps = this.visibleSteps(item);
+    const last = steps[steps.length - 1];
+    if (!last || last.code === code) return;
+    await this.reorderByCode(item, code, last.code);
   }
 
   startWorkflow(): void {
@@ -414,16 +554,21 @@ export class WorkflowStudioPageComponent implements OnInit {
     }
   }
 
-  async move(item: WorkflowStudioItem, step: WorkflowStep, direction: number): Promise<void> {
+  private async reorderByCode(
+    item: WorkflowStudioItem,
+    sourceCode: string,
+    targetCode: string
+  ): Promise<void> {
     const steps = this.visibleSteps(item);
-    const index = steps.findIndex((itemStep) => itemStep.id === step.id);
-    const target = index + direction;
-    if (target < 0 || target >= steps.length) return;
-    const codes = steps.map((itemStep) => itemStep.code);
-    const [moved] = codes.splice(index, 1);
-    codes.splice(target, 0, moved);
+    const from = steps.findIndex((step) => step.code === sourceCode);
+    const to = steps.findIndex((step) => step.code === targetCode);
+    if (from < 0 || to < 0 || from === to) return;
+    const codes = steps.map((step) => step.code);
+    const [moved] = codes.splice(from, 1);
+    codes.splice(to, 0, moved);
     try {
       this.apply(await firstValueFrom(this.service.reorderSteps(item.id, codes)));
+      this.toast.success('Ordre des étapes mis à jour.');
     } catch (error) {
       this.toast.error(this.message(error));
     }
