@@ -195,6 +195,6 @@ public class PilotageFiltresService {
       Integer territoireId,
       List<Integer> communeIds) {
     return new PilotageAgenceFilterScope(
-        reseauRegions, zoneIds, paysId, provinceId, villeIds, territoireId, communeIds);
+        reseauRegions, zoneIds, paysId, provinceId, villeIds, territoireId, communeIds, null);
   }
 }

@@ -63,22 +63,77 @@ final class PilotageGeoMatchSupport {
 
     if (!scope.communeIds().isEmpty()) {
       appendLibelleAny(jdbc, "communes", scope.communeIds(), agenceAlias + ".commune", sql, args);
+      appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
       return;
     }
     if (!scope.villeIds().isEmpty()) {
       appendLibelleAny(jdbc, "villes", scope.villeIds(), agenceAlias + ".ville", sql, args);
+      appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
       return;
     }
     if (scope.territoireId() != null && scope.territoireId() > 0) {
       appendTerritoireMatch(scope.territoireId(), agenceAlias, sql, args);
+      appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
       return;
     }
     if (scope.provinceId() != null && scope.provinceId() > 0) {
       appendProvinceMatch(jdbc, scope.provinceId(), agenceAlias, sql, args);
+      appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
       return;
     }
     if (scope.paysId() != null && scope.paysId() > 0) {
       appendPaysMatch(jdbc, scope.paysId(), agenceAlias, sql, args);
+      appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
+      return;
+    }
+    appendGeoProvinceMatch(jdbc, scope, agenceAlias, sql, args);
+  }
+
+  /**
+   * Filtre sur le nom GeoJSON des 26 provinces (carte / Top provinces), via {@link
+   * ProvinceGeoNames#resolve}.
+   */
+  private static void appendGeoProvinceMatch(
+      JdbcTemplate jdbc,
+      PilotageAgenceFilterScope scope,
+      String agenceAlias,
+      StringBuilder sql,
+      List<Object> args) {
+    String target = scope.geoProvince();
+    if (target == null || target.isBlank()) {
+      return;
+    }
+    Integer[] ids = resolveAgenceIdsForGeoProvince(jdbc, target.trim());
+    if (ids.length == 0) {
+      sql.append(" AND 1 = 0");
+      return;
+    }
+    sql.append(" AND ").append(agenceAlias).append(".agence_id = ANY(?)");
+    args.add(ids);
+  }
+
+  private static Integer[] resolveAgenceIdsForGeoProvince(JdbcTemplate jdbc, String geoProvince) {
+    try {
+      List<Integer> ids = new ArrayList<>();
+      jdbc.query(
+          """
+          SELECT agence_id, province, ville
+          FROM pilotage.dim_agence
+          WHERE agence_id <> 0
+          """,
+          (rs) -> {
+            while (rs.next()) {
+              String resolved =
+                  ProvinceGeoNames.resolve(rs.getString("province"), rs.getString("ville"));
+              if (geoProvince.equals(resolved)) {
+                ids.add(rs.getInt("agence_id"));
+              }
+            }
+            return null;
+          });
+      return ids.stream().distinct().toArray(Integer[]::new);
+    } catch (DataAccessException ex) {
+      return new Integer[0];
     }
   }
 

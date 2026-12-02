@@ -120,6 +120,11 @@ export interface PilotageCriteria {
   reseauRegions: string[];
   zoneIds: number[];
   couloirCodes: string[];
+  /**
+   * Nom GeoJSON province (carte / Top provinces), ex. {@code North Kivu}.
+   * Distinct de {@code provinceId} (référentiel admin).
+   */
+  geoProvince?: string | null;
   locationLabels: PilotageLocationLabels;
   /** actif : hors résiliés. tous : les inclure. resilie : seulement elles. */
   contrat?: 'actif' | 'tous' | 'resilie';

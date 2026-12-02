@@ -111,7 +111,7 @@ class PilotageMontantCompareTest {
   void filtresConservesQuandLaFenetreChange() {
     var scope =
         new PilotageAgenceFilterScope(
-            List.of("Katanga"), List.of(7), null, 3, List.of(), null, List.of());
+            List.of("Katanga"), List.of(7), null, 3, List.of(), null, List.of(), null);
     var q =
         new PilotageBundleQuery(
             "transfert",

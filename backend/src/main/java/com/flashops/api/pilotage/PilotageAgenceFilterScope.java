@@ -2,7 +2,7 @@ package com.flashops.api.pilotage;
 
 import java.util.List;
 
-/** Périmètre agence pour recherche (geo admin + réseau RZ), sans modifier les appels sans paramètres. */
+/** Périmètre agence pour recherche (geo admin + réseau RZ + province GeoJSON), sans modifier les appels sans paramètres. */
 public record PilotageAgenceFilterScope(
     List<String> reseauRegions,
     List<Integer> zoneIds,
@@ -10,17 +10,26 @@ public record PilotageAgenceFilterScope(
     Integer provinceId,
     List<Integer> villeIds,
     Integer territoireId,
-    List<Integer> communeIds) {
+    List<Integer> communeIds,
+    /** Nom GeoJSON (ex. {@code North Kivu}) — même résolution que la carte / Top provinces. */
+    String geoProvince) {
 
   public PilotageAgenceFilterScope {
     reseauRegions = cleanText(reseauRegions);
     zoneIds = cleanIds(zoneIds);
     villeIds = cleanIds(villeIds);
     communeIds = cleanIds(communeIds);
+    geoProvince = cleanOne(geoProvince);
   }
 
   public static PilotageAgenceFilterScope empty() {
-    return new PilotageAgenceFilterScope(List.of(), List.of(), null, null, List.of(), null, List.of());
+    return new PilotageAgenceFilterScope(
+        List.of(), List.of(), null, null, List.of(), null, List.of(), null);
+  }
+
+  public PilotageAgenceFilterScope withGeoProvince(String next) {
+    return new PilotageAgenceFilterScope(
+        reseauRegions, zoneIds, paysId, provinceId, villeIds, territoireId, communeIds, next);
   }
 
   public boolean hasReseau() {
@@ -32,7 +41,8 @@ public record PilotageAgenceFilterScope(
         || isPositive(provinceId)
         || !villeIds.isEmpty()
         || isPositive(territoireId)
-        || !communeIds.isEmpty();
+        || !communeIds.isEmpty()
+        || geoProvince != null;
   }
 
   public boolean isActive() {
@@ -59,5 +69,12 @@ public record PilotageAgenceFilterScope(
         .map(String::trim)
         .distinct()
         .toList();
+  }
+
+  private static String cleanOne(String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    return value.trim();
   }
 }

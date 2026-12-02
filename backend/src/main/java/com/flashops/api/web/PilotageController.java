@@ -852,16 +852,21 @@ public class PilotageController {
             villeId,
             territoireId,
             communeId);
+    String geoProvince = requestParam("geo_province");
+    if (geoProvince != null && !geoProvince.isBlank()) {
+      var geo = query.geoScope() != null ? query.geoScope() : PilotageAgenceFilterScope.empty();
+      query = query.withGeoScope(geo.withGeoProvince(geoProvince.trim()));
+    }
     return query
         .withAgenceIds(scope.intersectAgences(query.agenceIds()))
         .withProductAccess(access.extraProductKeys(), access.transfertRestrictedToExtras())
-        .withContrat(requestContrat());
+        .withContrat(requestParam("contrat"));
   }
 
-  private static String requestContrat() {
+  private static String requestParam(String name) {
     var attrs = RequestContextHolder.getRequestAttributes();
     if (attrs instanceof ServletRequestAttributes servlet) {
-      return servlet.getRequest().getParameter("contrat");
+      return servlet.getRequest().getParameter(name);
     }
     return null;
   }
@@ -879,6 +884,7 @@ public class PilotageController {
         geo.provinceId(),
         geo.villeIds(),
         geo.territoireId(),
-        geo.communeIds());
+        geo.communeIds(),
+        geo.geoProvince());
   }
 }

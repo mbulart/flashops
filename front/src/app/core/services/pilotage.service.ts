@@ -475,6 +475,9 @@ export class PilotageService {
     if (criteria.provinceId != null && criteria.provinceId > 0) {
       params = params.set('province_id', String(criteria.provinceId));
     }
+    if (criteria.geoProvince?.trim()) {
+      params = params.set('geo_province', criteria.geoProvince.trim());
+    }
     for (const id of criteria.villeIds ?? []) {
       params = params.append('ville_id', String(id));
     }

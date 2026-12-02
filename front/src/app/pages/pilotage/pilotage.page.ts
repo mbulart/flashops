@@ -58,6 +58,11 @@ import { RdcProvinceMapComponent } from './rdc-province-map.component';
 import type { HeatMetric, MapMetric } from '../../shared/utils/heat-scale.utils';
 import { PilotageAgencySelectComponent } from './components/pilotage-agency-select.component';
 import { PilotageAgencyModalComponent } from './components/pilotage-agency-modal.component';
+import {
+  PilotageScopeAgenciesModalComponent,
+  PilotageScopeAgenciesTarget,
+  PilotageScopeKind,
+} from './components/pilotage-scope-agencies-modal.component';
 import { PilotageAgentSelectComponent } from './components/pilotage-agent-select.component';
 import {
   PILOTAGE_JOUR_OPTIONS,
@@ -108,6 +113,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
     MultiSelectComponent,
     PilotageAgencySelectComponent,
     PilotageAgencyModalComponent,
+    PilotageScopeAgenciesModalComponent,
     PilotageAgentSelectComponent,
     SectionCardComponent,
     KpiCardComponent,
@@ -118,6 +124,19 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
     RdcProvinceMapComponent,
   ],
   template: `
+    @if (openedScopeAgencies(); as scopeTarget) {
+      <app-pilotage-scope-agencies-modal
+        [target]="scopeTarget"
+        [ordre]="agencyOrder()"
+        [tri]="agencyTri()"
+        [showCommission]="hasSagWuCommission(bundle())"
+        [exporting]="exportingExcel()"
+        [pageSize]="agencyPageSize()"
+        (closed)="openedScopeAgencies.set(null)"
+        (agencyOpen)="openAgency($event)"
+        (exportRequested)="exportScopeAgencies()"
+      />
+    }
     @if (openedAgency(); as agency) {
       @if (criteria(); as c) {
         <app-pilotage-agency-modal
@@ -1164,7 +1183,13 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     </thead>
                     <tbody>
                       @for (item of corridorPageRows(); track item.row.code) {
-                        <tr class="pilotage-agency-row" [ngClass]="agencyRankClass(item.rank)">
+                        <tr
+                          class="pilotage-agency-row"
+                          [ngClass]="agencyRankClass(item.rank)"
+                          tabindex="0"
+                          (click)="openScopeAgencies('couloir', item.row.code, item.row.label || item.row.code)"
+                          (keydown.enter)="openScopeAgencies('couloir', item.row.code, item.row.label || item.row.code)"
+                        >
                           <td>
                             <span class="agency-rank-badge" [ngClass]="agencyBadgeClass(item.rank)">{{ item.rank + 1 }}</span>
                           </td>
@@ -1221,7 +1246,13 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     </thead>
                     <tbody>
                       @for (item of geoRankPageRows(); track item.row.code) {
-                        <tr class="pilotage-agency-row" [ngClass]="agencyRankClass(item.rank)">
+                        <tr
+                          class="pilotage-agency-row"
+                          [ngClass]="agencyRankClass(item.rank)"
+                          tabindex="0"
+                          (click)="openGeoRankAgencies(item.row)"
+                          (keydown.enter)="openGeoRankAgencies(item.row)"
+                        >
                           <td>
                             <span class="agency-rank-badge" [ngClass]="agencyBadgeClass(item.rank)">{{ item.rank + 1 }}</span>
                           </td>
@@ -1510,6 +1541,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   readonly agencyTotal = signal(0);
   readonly agencyRows = signal<PilotageAgenceRank[]>([]);
   readonly openedAgency = signal<PilotageAgenceRank | null>(null);
+  readonly openedScopeAgencies = signal<PilotageScopeAgenciesTarget | null>(null);
   readonly agencyLoading = signal(false);
   readonly corridorPage = signal(1);
   readonly corridorTotal = signal(0);
@@ -2218,7 +2250,11 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     if (c.jourFiltre === 'par_mois') chips.push('Vue par mois');
     const loc = c.locationLabels;
     if (loc.pays) chips.push(`Pays : ${loc.pays}`);
-    if (loc.province) chips.push(`Province : ${loc.province}`);
+    if (c.geoProvince?.trim()) {
+      chips.push(`Province : ${loc.province || c.geoProvince.trim()}`);
+    } else if (loc.province) {
+      chips.push(`Province : ${loc.province}`);
+    }
     if (loc.ville) chips.push(`Ville : ${loc.ville}`);
     if (loc.territoire) chips.push(`Territoire : ${loc.territoire}`);
     if (loc.commune) chips.push(`Commune : ${loc.commune}`);
@@ -2300,8 +2336,146 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     this.openedAgency.set(row);
   }
 
+  openGeoRankAgencies(row: PilotageGeoRankRow): void {
+    const pane = this.rankingPane();
+    if (pane === 'provinces') {
+      this.openScopeAgencies('province', row.code, row.label);
+      return;
+    }
+    if (pane === 'regions') {
+      this.openScopeAgencies('region', row.code, row.label);
+      return;
+    }
+    if (pane === 'zones') {
+      this.openScopeAgencies('zone', row.code, row.label);
+    }
+  }
+
+  openScopeAgencies(kind: PilotageScopeKind, code: string, label: string): void {
+    const base = this.criteria();
+    if (!base || !code) return;
+    document.dispatchEvent(new CustomEvent('flashopsExitMapFs'));
+    document.body.classList.remove('geo-map-fs-open');
+    const narrowed = this.narrowCriteriaForScope(base, kind, code, label);
+    if (!narrowed) {
+      this.toast.info('Impossible de lister les agences pour cet élément.');
+      return;
+    }
+    this.openedScopeAgencies.set({ kind, code, label, criteria: narrowed });
+  }
+
+  exportScopeAgencies(): void {
+    const scope = this.openedScopeAgencies();
+    if (!scope || this.exportingExcel()) return;
+    this.exportingExcel.set(true);
+    this.exportProgress.set(3);
+    this.startExportCreep();
+    forkJoin({
+      data: this.pilotage.loadExport(scope.criteria, (ratio) => this.bumpExportProgress(ratio * 100)),
+      bundle: this.pilotage.loadBundle(scope.criteria).pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ data, bundle }) => {
+        const identity = this.buildExportIdentity('agences', scope.criteria);
+        const settings = this.appSettings.settings();
+        const logo = settings.logo_light || '/branding/logo-light1.png';
+        const effectiveBundle = bundle ?? this.bundle();
+        if (!effectiveBundle) {
+          this.finishExport();
+          this.toast.error('Export Excel impossible.');
+          return;
+        }
+        downloadPilotageExcel(
+          {
+            filename: identity.filename,
+            title: `${identity.title} · ${scope.label}`,
+            subtitle: identity.subtitle,
+            meta: [
+              ...identity.meta,
+              {
+                label:
+                  scope.kind === 'province'
+                    ? 'Province'
+                    : scope.kind === 'region'
+                      ? 'Région'
+                      : scope.kind === 'zone'
+                        ? 'Zone'
+                        : 'Corridor',
+                value: scope.label,
+              },
+            ],
+            bundle: effectiveBundle,
+            agencies: data.agencies,
+            lignes: data.lignes,
+            lignesTronquees: data.lignesTronquees,
+            lignesLimite: data.lignesLimite,
+            logoUrl: logo,
+            appName: settings.app_name || 'Flash OPS',
+            faviconUrl: settings.favicon || '/branding/logo-light1.png',
+          },
+          (percent) => this.bumpExportProgress(percent)
+        )
+          .then(() => {
+            if (data.lignesTronquees) {
+              this.toast.warning(
+                `Export limité aux ${data.lignesLimite.toLocaleString('fr-FR')} premières opérations.`
+              );
+            }
+          })
+          .catch(() => this.toast.error('Export Excel impossible.'))
+          .finally(() => this.finishExport());
+      },
+      error: () => {
+        this.finishExport();
+        this.toast.error('Export Excel impossible.');
+      },
+    });
+  }
+
+  private narrowCriteriaForScope(
+    base: PilotageCriteria,
+    kind: PilotageScopeKind,
+    code: string,
+    label: string
+  ): PilotageCriteria | null {
+    const next: PilotageCriteria = {
+      ...base,
+      agenceIds: [],
+      agentIds: [],
+      geoProvince: null,
+      locationLabels: { ...(base.locationLabels ?? {}) },
+    };
+    if (kind === 'province') {
+      next.geoProvince = code;
+      next.provinceId = null;
+      next.villeIds = [];
+      next.territoireId = null;
+      next.communeIds = [];
+      next.locationLabels = { ...next.locationLabels, province: label };
+      return next;
+    }
+    if (kind === 'region') {
+      next.reseauRegions = [code];
+      next.zoneIds = [];
+      next.locationLabels = { ...next.locationLabels, region: label };
+      return next;
+    }
+    if (kind === 'zone') {
+      const zoneId = Number(code);
+      if (!Number.isInteger(zoneId) || zoneId <= 0) return null;
+      next.zoneIds = [zoneId];
+      next.locationLabels = { ...next.locationLabels, zone: label };
+      return next;
+    }
+    if (kind === 'couloir') {
+      next.couloirCodes = [code];
+      return next;
+    }
+    return null;
+  }
+
   applySearch(showToastOnError = true): boolean {
     this.openedAgency.set(null);
+    this.openedScopeAgencies.set(null);
     const from = (this.draftFrom || '').trim();
     const to = (this.draftTo || '').trim();
     const selectedDevises = this.selectedDevises();
