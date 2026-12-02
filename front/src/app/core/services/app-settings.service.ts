@@ -15,7 +15,14 @@ const defaults: PublicAppSettings = {
   favicon: BRANDING.favicon,
   default_language: 'fr',
   timezone: 'Africa/Kinshasa',
+  dashboard_refresh_secondes: 120,
 };
+
+function clampRefreshSeconds(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 120;
+  return Math.min(3600, Math.max(5, Math.round(n)));
+}
 
 function pickUrl(value: string | undefined, fallback: string): string {
   const trimmed = value?.trim();
@@ -33,6 +40,9 @@ function mergePublicSettings(partial: Partial<PublicAppSettings>): PublicAppSett
     app_short_name: partial.app_short_name?.trim() || defaults.app_short_name,
     default_language: partial.default_language?.trim() || defaults.default_language,
     timezone: partial.timezone?.trim() || defaults.timezone,
+    dashboard_refresh_secondes: clampRefreshSeconds(
+      partial.dashboard_refresh_secondes ?? defaults.dashboard_refresh_secondes
+    ),
   };
 }
 

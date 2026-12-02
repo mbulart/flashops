@@ -201,6 +201,21 @@ type SettingsTab = 'identity' | 'smtp' | 'change' | 'datetime';
                   <option value="Europe/Paris">Europe/Paris</option>
                 </select>
               </div>
+              <div class="col-md-6">
+                <label class="form-label" for="sys-dash-refresh">Rafraîchissement tableau de bord (secondes)</label>
+                <input
+                  id="sys-dash-refresh"
+                  type="number"
+                  class="form-control"
+                  name="dashboardRefresh"
+                  [(ngModel)]="form.dashboard_refresh_secondes"
+                  min="5"
+                  max="3600"
+                  step="1"
+                  required
+                />
+                <div class="form-text">Minimum 5 s, maximum 3600 s. Défaut 120 (2 min), aligné sur l’export BD.</div>
+              </div>
             </div>
           </app-section-card>
         }
@@ -288,6 +303,10 @@ export class ParametragesSystemPageComponent {
       taux_change_usd_cdf: Number(data.taux_change_usd_cdf ?? 0),
       taux_change_usd_fcn: Number(data.taux_change_usd_fcn ?? 1000),
       delai_traitement_heures: Number(data.delai_traitement_heures ?? 2),
+      dashboard_refresh_secondes: Math.min(
+        3600,
+        Math.max(5, Math.round(Number(data.dashboard_refresh_secondes ?? 120)))
+      ),
     };
   }
 
@@ -312,6 +331,7 @@ export class ParametragesSystemPageComponent {
       taux_change_usd_cdf: 0,
       taux_change_usd_fcn: 1000,
       delai_traitement_heures: 2,
+      dashboard_refresh_secondes: 120,
     };
   }
 }

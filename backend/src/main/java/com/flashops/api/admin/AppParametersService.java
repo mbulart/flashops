@@ -46,7 +46,9 @@ public class AppParametersService {
             "logo_dark", p.getLogoDark(),
             "favicon", p.getFavicon(),
             "default_language", p.getDefaultLanguage(),
-            "timezone", p.getFuseauHoraire()));
+            "timezone", p.getFuseauHoraire(),
+            "dashboard_refresh_secondes",
+            clampDashboardRefresh(p.getDashboardRefreshSecondes())));
   }
 
   @Transactional
@@ -84,6 +86,9 @@ public class AppParametersService {
     if (delai.compareTo(BigDecimal.ZERO) <= 0) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid processing delay");
     }
+    int refreshSeconds =
+        clampDashboardRefresh(
+            input.dashboardRefreshSecondes() == null ? 120 : input.dashboardRefreshSecondes());
 
     p.setAppName(name);
     p.setAppShortName(shortName);
@@ -106,6 +111,7 @@ public class AppParametersService {
     p.setTauxChangeUsdCdf(taux);
     p.setTauxChangeUsdFcn(tauxFcn);
     p.setDelaiTraitementHeures(delai);
+    p.setDashboardRefreshSecondes(refreshSeconds);
     p.setModifieLe(Instant.now());
     repo.save(p);
     return toView(p);
@@ -149,7 +155,14 @@ public class AppParametersService {
         p.getSmtpTestTo(),
         taux,
         tauxFcn,
-        delai);
+        delai,
+        clampDashboardRefresh(p.getDashboardRefreshSecondes()));
+  }
+
+  private static int clampDashboardRefresh(int value) {
+    if (value < 5) return 5;
+    if (value > 3600) return 3600;
+    return value;
   }
 
   private static String trim(String v) {

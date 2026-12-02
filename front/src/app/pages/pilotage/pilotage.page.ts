@@ -8,6 +8,7 @@ import {
   OnInit,
   ViewChild,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -1602,10 +1603,10 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   readonly exportProgress = signal(0);
   private exportCreep: ReturnType<typeof setInterval> | null = null;
-  /** Aligné sur le cycle d’export BD (~2 min) : refresh discret des chiffres sans skeleton. */
-  private static readonly AUTO_REFRESH_MS = 120_000;
+  /** Refresh discret ; intervalle lu dans Paramétrages → Heure et date (secondes). */
   private autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
   private silentRefreshSub: Subscription | null = null;
+  private autoRefreshStarted = false;
 
   readonly seriesShowMontant = signal(true);
   readonly seriesShowVolume = signal(true);
@@ -1808,6 +1809,15 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   private readonly searchGate = { filtres: false, pays: false, regions: false, couloirs: false };
   draftCouloirIds: number[] = [];
 
+  constructor() {
+    effect(() => {
+      const seconds = this.appSettings.settings().dashboard_refresh_secondes;
+      void seconds;
+      if (!this.autoRefreshStarted) return;
+      this.startAutoRefresh();
+    });
+  }
+
   ngOnDestroy(): void {
     this.stopExportCreep();
     this.stopAutoRefresh();
@@ -1830,6 +1840,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         this.loadFiltresForDomains(false);
         this.loadLocationAndReseauRefs();
         this.loadAllGeoAgences();
+        this.autoRefreshStarted = true;
         this.startAutoRefresh();
       },
       error: () => {
@@ -1838,6 +1849,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         this.toast.error('Métadonnées indisponibles.');
         this.loadAllGeoAgences();
         this.applySearch(false);
+        this.autoRefreshStarted = true;
         this.startAutoRefresh();
       },
     });
@@ -3111,10 +3123,14 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   private startAutoRefresh(): void {
     this.stopAutoRefresh();
-    this.autoRefreshTimer = setInterval(
-      () => this.refreshBundle({ silent: true }),
-      PilotagePageComponent.AUTO_REFRESH_MS
-    );
+    const ms = this.dashboardRefreshMs();
+    this.autoRefreshTimer = setInterval(() => this.refreshBundle({ silent: true }), ms);
+  }
+
+  private dashboardRefreshMs(): number {
+    const raw = Number(this.appSettings.settings().dashboard_refresh_secondes ?? 120);
+    const seconds = Number.isFinite(raw) ? Math.min(3600, Math.max(5, Math.round(raw))) : 120;
+    return seconds * 1000;
   }
 
   private stopAutoRefresh(): void {

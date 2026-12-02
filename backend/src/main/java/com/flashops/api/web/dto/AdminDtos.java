@@ -55,7 +55,8 @@ public final class AdminDtos {
       @JsonProperty("smtp_test_to") String smtpTestTo,
       @JsonProperty("taux_change_usd_cdf") BigDecimal tauxChangeUsdCdf,
       @JsonProperty("taux_change_usd_fcn") BigDecimal tauxChangeUsdFcn,
-      @JsonProperty("delai_traitement_heures") BigDecimal delaiTraitementHeures) {}
+      @JsonProperty("delai_traitement_heures") BigDecimal delaiTraitementHeures,
+      @JsonProperty("dashboard_refresh_secondes") int dashboardRefreshSecondes) {}
 
   public record AppSettingsUpdate(
       @JsonProperty("app_name") String appName,
@@ -76,7 +77,8 @@ public final class AdminDtos {
       @JsonProperty("smtp_test_to") String smtpTestTo,
       @JsonProperty("taux_change_usd_cdf") BigDecimal tauxChangeUsdCdf,
       @JsonProperty("taux_change_usd_fcn") BigDecimal tauxChangeUsdFcn,
-      @JsonProperty("delai_traitement_heures") BigDecimal delaiTraitementHeures) {}
+      @JsonProperty("delai_traitement_heures") BigDecimal delaiTraitementHeures,
+      @JsonProperty("dashboard_refresh_secondes") Integer dashboardRefreshSecondes) {}
 
   public record SmtpTestRequest(String to) {}
 

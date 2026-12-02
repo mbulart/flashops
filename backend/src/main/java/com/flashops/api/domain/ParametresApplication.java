@@ -70,6 +70,9 @@ public class ParametresApplication {
   @Column(name = "delai_traitement_heures", nullable = false, precision = 8, scale = 2)
   private BigDecimal delaiTraitementHeures = BigDecimal.valueOf(2);
 
+  @Column(name = "dashboard_refresh_secondes", nullable = false)
+  private int dashboardRefreshSecondes = 120;
+
   @Column(name = "modifie_le", nullable = false)
   private Instant modifieLe;
 
@@ -227,6 +230,14 @@ public class ParametresApplication {
 
   public void setDelaiTraitementHeures(BigDecimal delaiTraitementHeures) {
     this.delaiTraitementHeures = delaiTraitementHeures;
+  }
+
+  public int getDashboardRefreshSecondes() {
+    return dashboardRefreshSecondes;
+  }
+
+  public void setDashboardRefreshSecondes(int dashboardRefreshSecondes) {
+    this.dashboardRefreshSecondes = dashboardRefreshSecondes;
   }
 
   public Instant getModifieLe() {

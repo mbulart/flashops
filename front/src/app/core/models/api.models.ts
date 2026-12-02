@@ -44,6 +44,8 @@ export interface PublicAppSettings {
   favicon: string;
   default_language: string;
   timezone?: string;
+  /** Rafraîchissement silencieux du tableau de bord (secondes). */
+  dashboard_refresh_secondes?: number;
 }
 
 export interface AppSettings extends PublicAppSettings {
@@ -63,6 +65,8 @@ export interface AppSettings extends PublicAppSettings {
   taux_change_usd_fcn: number;
   /** Délai de traitement Approvisionnement VAS (heures). */
   delai_traitement_heures: number;
+  /** Rafraîchissement silencieux du tableau de bord (secondes). */
+  dashboard_refresh_secondes: number;
 }
 
 export interface ScheduledReport {
