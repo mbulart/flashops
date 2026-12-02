@@ -12,7 +12,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, ParamMap } from '@angular/router';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import {
   PERIOD_PRESETS,
@@ -1602,6 +1602,10 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   readonly exportProgress = signal(0);
   private exportCreep: ReturnType<typeof setInterval> | null = null;
+  /** Aligné sur le cycle d’export BD (~2 min) : refresh discret des chiffres sans skeleton. */
+  private static readonly AUTO_REFRESH_MS = 120_000;
+  private autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  private silentRefreshSub: Subscription | null = null;
 
   readonly seriesShowMontant = signal(true);
   readonly seriesShowVolume = signal(true);
@@ -1806,6 +1810,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopExportCreep();
+    this.stopAutoRefresh();
   }
 
   ngOnInit(): void {
@@ -1825,6 +1830,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         this.loadFiltresForDomains(false);
         this.loadLocationAndReseauRefs();
         this.loadAllGeoAgences();
+        this.startAutoRefresh();
       },
       error: () => {
         this.metaLoading.set(false);
@@ -1832,6 +1838,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         this.toast.error('Métadonnées indisponibles.');
         this.loadAllGeoAgences();
         this.applySearch(false);
+        this.startAutoRefresh();
       },
     });
   }
@@ -2982,13 +2989,16 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     return `${m}/${y}`;
   }
 
-  private reloadClassement(options?: { resetPage?: boolean }): void {
-    const resetPage = options?.resetPage !== false;
+  private reloadClassement(options?: { resetPage?: boolean; silent?: boolean }): void {
+    const silent = options?.silent === true;
+    const resetPage = !silent && options?.resetPage !== false;
     const c = this.criteria();
     if (!c || !this.metaReady()) {
-      this.agencyRows.set([]);
-      this.agencyTotal.set(0);
-      this.agencyLoading.set(false);
+      if (!silent) {
+        this.agencyRows.set([]);
+        this.agencyTotal.set(0);
+        this.agencyLoading.set(false);
+      }
       return;
     }
     if (resetPage) {
@@ -2996,7 +3006,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
       this.agencyRows.set([]);
       this.agencyTotal.set(0);
     }
-    this.agencyLoading.set(true);
+    if (!silent) this.agencyLoading.set(true);
     this.pilotage
       .loadClassementAgences(
         c,
@@ -3009,10 +3019,11 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         next: (page) => {
           this.agencyRows.set(page.items);
           this.agencyTotal.set(page.total);
-          if (page.page > 0) this.agencyPage.set(page.page);
-          this.agencyLoading.set(false);
+          if (!silent && page.page > 0) this.agencyPage.set(page.page);
+          if (!silent) this.agencyLoading.set(false);
         },
         error: () => {
+          if (silent) return;
           this.agencyRows.set([]);
           this.agencyTotal.set(0);
           this.agencyLoading.set(false);
@@ -3020,13 +3031,16 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
       });
   }
 
-  private reloadCorridorClassement(options?: { resetPage?: boolean }): void {
-    const resetPage = options?.resetPage !== false;
+  private reloadCorridorClassement(options?: { resetPage?: boolean; silent?: boolean }): void {
+    const silent = options?.silent === true;
+    const resetPage = !silent && options?.resetPage !== false;
     const c = this.criteria();
     if (!c || !this.metaReady()) {
-      this.corridorRows.set([]);
-      this.corridorTotal.set(0);
-      this.corridorLoading.set(false);
+      if (!silent) {
+        this.corridorRows.set([]);
+        this.corridorTotal.set(0);
+        this.corridorLoading.set(false);
+      }
       return;
     }
     if (resetPage) {
@@ -3034,17 +3048,18 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
       this.corridorRows.set([]);
       this.corridorTotal.set(0);
     }
-    this.corridorLoading.set(true);
+    if (!silent) this.corridorLoading.set(true);
     this.pilotage
       .loadClassementCouloirs(c, this.agencyOrder(), this.corridorPage(), this.agencyPageSize())
       .subscribe({
         next: (page) => {
           this.corridorRows.set(page.items);
           this.corridorTotal.set(page.total);
-          if (page.page > 0) this.corridorPage.set(page.page);
-          this.corridorLoading.set(false);
+          if (!silent && page.page > 0) this.corridorPage.set(page.page);
+          if (!silent) this.corridorLoading.set(false);
         },
         error: () => {
+          if (silent) return;
           this.corridorRows.set([]);
           this.corridorTotal.set(0);
           this.corridorLoading.set(false);
@@ -3067,22 +3082,26 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   }
 
   /** Lazy : une seule requête légère, partagée Régions + Zones. */
-  private reloadReseauZones(): void {
+  private reloadReseauZones(options?: { silent?: boolean }): void {
+    const silent = options?.silent === true;
     const c = this.criteria();
     if (!c || !this.metaReady()) {
-      this.reseauZoneRows.set([]);
-      this.reseauZoneLoading.set(false);
-      this.reseauZoneLoaded.set(false);
+      if (!silent) {
+        this.reseauZoneRows.set([]);
+        this.reseauZoneLoading.set(false);
+        this.reseauZoneLoaded.set(false);
+      }
       return;
     }
-    this.reseauZoneLoading.set(true);
+    if (!silent) this.reseauZoneLoading.set(true);
     this.pilotage.loadClassementZonesReseau(c).subscribe({
       next: (rows) => {
         this.reseauZoneRows.set(rows);
         this.reseauZoneLoaded.set(true);
-        this.reseauZoneLoading.set(false);
+        if (!silent) this.reseauZoneLoading.set(false);
       },
       error: () => {
+        if (silent) return;
         this.reseauZoneRows.set([]);
         this.reseauZoneLoaded.set(true);
         this.reseauZoneLoading.set(false);
@@ -3090,9 +3109,28 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     });
   }
 
-  private refreshBundle(): void {
+  private startAutoRefresh(): void {
+    this.stopAutoRefresh();
+    this.autoRefreshTimer = setInterval(
+      () => this.refreshBundle({ silent: true }),
+      PilotagePageComponent.AUTO_REFRESH_MS
+    );
+  }
+
+  private stopAutoRefresh(): void {
+    if (this.autoRefreshTimer != null) {
+      clearInterval(this.autoRefreshTimer);
+      this.autoRefreshTimer = null;
+    }
+    this.silentRefreshSub?.unsubscribe();
+    this.silentRefreshSub = null;
+  }
+
+  private refreshBundle(options?: { silent?: boolean }): void {
+    const silent = options?.silent === true;
     const c = this.criteria();
     if (!c || !this.metaReady()) {
+      if (silent) return;
       this.bundle.set(null);
       this.agencyRows.set([]);
       this.agencyTotal.set(0);
@@ -3102,8 +3140,19 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
       this.reseauZoneLoaded.set(false);
       return;
     }
+    // Pendant un chargement utilisateur ou un export, on laisse l’action en cours.
+    if (silent && (this.bundleLoading() || this.exportingExcel())) return;
+
+    if (silent) {
+      this.refreshBundleSilent(c);
+      return;
+    }
+
+    this.silentRefreshSub?.unsubscribe();
+    this.silentRefreshSub = null;
     this.bundleLoading.set(true);
     this.bundleError.set(false);
+    this.geoRankPage.set(1);
     this.refreshZoneActivite(c);
     this.reloadClassement({ resetPage: true });
     this.reloadCorridorClassement({ resetPage: true });
@@ -3111,7 +3160,6 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     if (this.reseauZoneLoaded() || this.rankingPane() === 'regions' || this.rankingPane() === 'zones') {
       this.reloadReseauZones();
     }
-    this.geoRankPage.set(1);
     this.pilotage.loadBundle(c).subscribe({
       next: (data) => {
         this.bundle.set(data);
@@ -3136,6 +3184,51 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         this.bundleLoading.set(false);
         this.bundleError.set(true);
         this.toast.error('Impossible de charger les indicateurs.');
+      },
+    });
+  }
+
+  /** Met à jour KPI / cartes / classements sans skeleton, toast, ni fermeture de modale. */
+  private refreshBundleSilent(c: PilotageCriteria): void {
+    const wantReseau =
+      this.reseauZoneLoaded() || this.rankingPane() === 'regions' || this.rankingPane() === 'zones';
+    this.silentRefreshSub?.unsubscribe();
+    this.silentRefreshSub = forkJoin({
+      bundle: this.pilotage.loadBundle(c).pipe(catchError(() => of(null))),
+      classement: this.pilotage
+        .loadClassementAgences(
+          c,
+          this.agencyOrder(),
+          this.agencyPage(),
+          this.agencyPageSize(),
+          this.agencyTri()
+        )
+        .pipe(catchError(() => of(null))),
+      corridors: this.pilotage
+        .loadClassementCouloirs(c, this.agencyOrder(), this.corridorPage(), this.agencyPageSize())
+        .pipe(catchError(() => of(null))),
+      zone: this.pilotage.loadZoneActivite(c).pipe(catchError(() => of(null))),
+      reseau: wantReseau
+        ? this.pilotage.loadClassementZonesReseau(c).pipe(catchError(() => of(null)))
+        : of(null),
+    }).subscribe({
+      next: ({ bundle, classement, corridors, zone, reseau }) => {
+        // Si l’utilisateur a relancé une recherche entre-temps, on ignore ce lot.
+        if (this.bundleLoading() || this.criteria() !== c) return;
+        if (bundle) this.bundle.set(bundle);
+        if (classement) {
+          this.agencyRows.set(classement.items);
+          this.agencyTotal.set(classement.total);
+        }
+        if (corridors) {
+          this.corridorRows.set(corridors.items);
+          this.corridorTotal.set(corridors.total);
+        }
+        if (zone) this.zoneActivite.set(zone);
+        if (reseau) {
+          this.reseauZoneRows.set(reseau);
+          this.reseauZoneLoaded.set(true);
+        }
       },
     });
   }
