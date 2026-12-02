@@ -112,6 +112,15 @@ body.geo-map-fs-open {
   overflow: hidden !important;
 }
 
+body.wf-sorting {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+body.wf-sorting .wf-drag-ghost {
+  cursor: grabbing !important;
+}
+
 body.geo-map-fs-open .app-content {
   transform: none !important;
 }

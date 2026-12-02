@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -67,6 +67,18 @@ interface StudioDraft {
   actif?: boolean;
 }
 
+interface DragSession {
+  code: string;
+  workflowId: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  ghost: HTMLElement;
+  pointerId: number;
+  order: string[];
+  originOrder: string[];
+}
+
 @Component({
   selector: 'app-workflow-studio',
   standalone: true,
@@ -100,20 +112,14 @@ interface StudioDraft {
                 <button type="button" class="btn btn-primary btn-sm" (click)="startStep()">Ajouter une étape</button>
               </div>
             </app-section-card>
-            <div
-              class="steps"
-              (dragover)="onListDragOver($event)"
-              (drop)="onListDrop($event, current)"
-            >
-              @for (step of visibleSteps(current); track step.id; let index = $index) {
+            <div class="steps" [class.is-sorting]="!!dragSession()">
+              @for (step of displaySteps(current); track step.id) {
                 <section
                   class="step"
-                  [class.is-dragging]="dragCode() === step.code"
-                  [class.is-over]="overCode() === step.code && dragCode() !== step.code"
+                  [attr.data-step-code]="step.code"
+                  [class.is-dragging]="dragSession()?.code === step.code"
                   [class.is-open]="isExpanded(step.id)"
                   [class.is-off]="step.actif === false"
-                  (dragover)="onStepDragOver($event, step)"
-                  (drop)="onStepDrop($event, current, step)"
                 >
                   <div class="step-head">
                     <button
@@ -121,14 +127,12 @@ interface StudioDraft {
                       class="grip"
                       title="Glisser pour réordonner"
                       aria-label="Réordonner"
-                      draggable="true"
-                      (dragstart)="onDragStart($event, step)"
-                      (dragend)="onDragEnd()"
+                      (pointerdown)="onGripPointerDown($event, current, step)"
                     >
                       <i class="bi bi-grip-vertical"></i>
                     </button>
                     <button type="button" class="toggle" (click)="toggleStep(step.id)">
-                      <i class="bi chevron" [class.bi-chevron-down]="isExpanded(step.id)" [class.bi-chevron-right]="!isExpanded(step.id)"></i>
+                      <i class="bi bi-chevron-right chevron"></i>
                       <span class="mark" [style.background]="step.couleur || '#191919'"></span>
                       <span class="titles">
                         <strong>{{ step.libelle }}</strong>
@@ -150,7 +154,7 @@ interface StudioDraft {
                       }
                     </div>
                   </div>
-                  @if (isExpanded(step.id)) {
+                  <div class="step-body-wrap" [class.is-open]="isExpanded(step.id)">
                     <div class="step-body">
                       @if (step.description) { <p class="text-muted mb-2">{{ step.description }}</p> }
                       <div class="actions">
@@ -177,7 +181,7 @@ interface StudioDraft {
                         } @empty { <p class="text-muted mb-0">Aucune action.</p> }
                       </div>
                     </div>
-                  }
+                  </div>
                 </section>
               } @empty {
                 <app-section-card><p class="text-muted mb-0">Aucune étape configurée.</p></app-section-card>
@@ -212,7 +216,7 @@ interface StudioDraft {
               <label>Description<textarea class="form-control" name="description" rows="2" [(ngModel)]="draft.description"></textarea></label>
               <div class="split">
                 <label>Délai indicatif (heures)<input class="form-control" type="number" name="delai" [(ngModel)]="draft.delai_heures" /></label>
-                <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-inbox" /></label>
+                <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-circle" /></label>
               </div>
               <div class="swatches">
                 @for (color of colors; track color) {
@@ -247,7 +251,7 @@ interface StudioDraft {
               }
               <label>Description<textarea class="form-control" name="description" rows="2" [(ngModel)]="draft.description"></textarea></label>
               <div class="split">
-                <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-check-lg" /></label>
+                <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-arrow-right" /></label>
                 <label>Ordre<input class="form-control" type="number" name="ordre" [(ngModel)]="draft.ordre" /></label>
               </div>
               <div class="swatches">
@@ -287,51 +291,110 @@ interface StudioDraft {
   `,
   styles: `
     .studio{display:grid;grid-template-columns:280px minmax(0,1fr);gap:1rem;align-items:start}
-    .process{display:grid;width:100%;text-align:left;border:1px solid var(--bs-border-color);background:transparent;border-radius:.65rem;padding:.65rem .75rem;margin-bottom:.45rem}
-    .process.active{border-color:#191919;background:#fff8d6}
+    .process{
+      display:grid;width:100%;text-align:left;gap:.15rem;
+      border:1px solid var(--bs-border-color);background:transparent;color:var(--bs-body-color);
+      border-radius:.65rem;padding:.65rem .75rem;margin-bottom:.45rem;
+    }
+    .process strong{color:inherit}
     .process small,.titles small,.actions small{color:var(--bs-secondary-color)}
+    .process:hover{background:color-mix(in srgb, var(--bs-body-color) 5%, transparent)}
+    .process.active{
+      border-color:#c9a800;
+      background:color-mix(in srgb, #ffd500 34%, var(--bs-body-bg));
+      color:var(--bs-body-color);
+      box-shadow:inset 3px 0 0 #ffd500;
+    }
+    .process.active strong{color:var(--bs-body-color)}
+    .process.active small{color:var(--bs-secondary-color)}
     .steps{display:grid;gap:.55rem}
-    .step{border:1px solid var(--bs-border-color);border-radius:.75rem;background:var(--bs-body-bg);overflow:visible}
+    .steps.is-sorting{user-select:none;cursor:grabbing}
+    .step{
+      border:1px solid var(--bs-border-color);border-radius:.75rem;
+      background:var(--card-bg, var(--bs-body-bg));overflow:hidden;
+      transition:box-shadow .18s ease, border-color .18s ease, opacity .18s ease, transform .18s ease;
+    }
     .step.is-off{opacity:.72}
-    .step.is-dragging{opacity:.45}
-    .step.is-over{border-color:#ffd500;box-shadow:inset 0 0 0 1px #ffd500}
+    .step.is-dragging{
+      opacity:.35;
+      border-style:dashed;
+      background:color-mix(in srgb, var(--bs-body-color) 4%, transparent);
+    }
     .step-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.35rem;align-items:center;padding:.55rem .65rem}
-    .grip,.toggle,.icon{border:0;background:transparent}
-    .grip{cursor:grab;color:var(--bs-secondary-color);padding:.2rem .15rem;font-size:1.1rem;line-height:1}
-    .grip:active{cursor:grabbing}
+    .grip,.toggle,.icon{border:0;background:transparent;color:inherit}
+    .grip{cursor:grab;color:var(--bs-secondary-color);padding:.2rem .15rem;font-size:1.1rem;line-height:1;touch-action:none}
+    .grip:active,.steps.is-sorting .grip{cursor:grabbing}
     .toggle{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.55rem;align-items:center;text-align:left;padding:.15rem .2rem;min-width:0}
-    .toggle .chevron{color:var(--bs-secondary-color)}
-    .mark{width:.7rem;height:.7rem;border-radius:50%;display:inline-block}
+    .toggle .chevron{
+      color:var(--bs-secondary-color);
+      transition:transform .28s ease;
+      transform:rotate(0deg);
+    }
+    .step.is-open .toggle .chevron{transform:rotate(90deg)}
+    .mark{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;flex:0 0 auto}
     .titles{display:grid;min-width:0}
-    .titles strong{font-size:.95rem;line-height:1.25}
+    .titles strong{font-size:.95rem;line-height:1.25;color:var(--bs-body-color)}
     .titles small{font-size:.75rem}
     .menu{position:relative}
-    .icon{width:2rem;height:2rem;border:1px solid var(--bs-border-color)!important;border-radius:.45rem;display:inline-grid;place-items:center}
-    .menu-panel{position:absolute;right:0;top:calc(100% + .25rem);z-index:20;min-width:11rem;display:grid;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.55rem;box-shadow:0 12px 30px rgba(0,0,0,.12);padding:.25rem}
-    .menu-panel button{border:0;background:transparent;text-align:left;padding:.45rem .6rem;border-radius:.4rem;font-size:.85rem}
-    .menu-panel button:hover{background:#f6f6f4}
-    .menu-panel .danger{color:#9b2c2c}
-    .step-body{border-top:1px solid var(--bs-border-color);padding:.75rem .85rem 0.9rem}
+    .icon{width:2rem;height:2rem;border:1px solid var(--bs-border-color)!important;border-radius:.45rem;display:inline-grid;place-items:center;color:var(--bs-body-color)}
+    .menu-panel{
+      position:absolute;right:0;top:calc(100% + .25rem);z-index:20;min-width:11rem;display:grid;
+      background:var(--card-bg, var(--bs-body-bg));color:var(--bs-body-color);
+      border:1px solid var(--bs-border-color);border-radius:.55rem;
+      box-shadow:0 12px 30px rgba(0,0,0,.18);padding:.25rem;
+    }
+    .menu-panel button{border:0;background:transparent;color:inherit;text-align:left;padding:.45rem .6rem;border-radius:.4rem;font-size:.85rem}
+    .menu-panel button:hover{background:color-mix(in srgb, var(--bs-body-color) 8%, transparent)}
+    .menu-panel .danger{color:#c45b5b}
+    .step-body-wrap{
+      display:grid;
+      grid-template-rows:0fr;
+      transition:grid-template-rows .32s cubic-bezier(.2,.7,.2,1);
+    }
+    .step-body-wrap.is-open{grid-template-rows:1fr}
+    .step-body{overflow:hidden;min-height:0;border-top:1px solid transparent;padding:0 .85rem}
+    .step-body-wrap.is-open .step-body{
+      border-top-color:var(--bs-border-color);
+      padding:.75rem .85rem .9rem;
+      transition:padding .32s cubic-bezier(.2,.7,.2,1), border-top-color .2s ease;
+    }
     .actions{display:grid;gap:.45rem}
-    .actions article{display:flex;justify-content:space-between;gap:.75rem;align-items:center;border:1px solid var(--bs-border-color);border-radius:.6rem;padding:.55rem .7rem}
+    .actions article{
+      display:flex;justify-content:space-between;gap:.75rem;align-items:center;
+      border:1px solid var(--bs-border-color);border-radius:.6rem;padding:.55rem .7rem;
+      background:color-mix(in srgb, var(--bs-body-color) 2.5%, transparent);
+    }
     .actions article div:first-child{display:grid}
+    .actions article strong{color:var(--bs-body-color)}
     .actions article.is-off{opacity:.55}
     .mask{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:1.5rem;overflow:auto}
-    .dialog{width:min(640px,100%);background:var(--bs-body-bg);border-radius:.8rem;padding:1.1rem;display:grid;gap:.7rem}
-    .dialog h2{font-size:1.15rem;margin:0}
-    .dialog label{display:grid;gap:.25rem;font-size:.82rem;font-weight:650}
+    .dialog{width:min(640px,100%);background:var(--card-bg, var(--bs-body-bg));color:var(--bs-body-color);border-radius:.8rem;padding:1.1rem;display:grid;gap:.7rem;border:1px solid var(--bs-border-color)}
+    .dialog h2{font-size:1.15rem;margin:0;color:var(--bs-body-color)}
+    .dialog label{display:grid;gap:.25rem;font-size:.82rem;font-weight:650;color:var(--bs-body-color)}
     .split{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
     .check{display:flex !important;align-items:center;gap:.45rem;font-weight:500}
     fieldset{border:1px solid var(--bs-border-color);border-radius:.6rem;padding:.6rem .75rem}
-    legend{font-size:.75rem;font-weight:700}
-    .swatches{display:flex;gap:.4rem}
+    legend{font-size:.75rem;font-weight:700;color:var(--bs-body-color)}
+    .swatches{display:flex;gap:.4rem;flex-wrap:wrap}
     .swatches button{width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid transparent}
-    .swatches button.on{border-color:#191919}
-    .error{color:#9b2c2c;margin:0}
+    .swatches button.on{border-color:#ffd500;box-shadow:0 0 0 1px color-mix(in srgb, #ffd500 50%, transparent)}
+    .error{color:#c45b5b;margin:0}
+    :host-context([data-bs-theme='dark']) .process.active{
+      background:color-mix(in srgb, #ffd500 16%, #252525);
+      border-color:#ffd500;
+      color:#f3f3f3;
+    }
+    :host-context([data-bs-theme='dark']) .process.active strong{color:#fff}
+    :host-context([data-bs-theme='dark']) .process.active small{color:rgba(243,243,243,.72)}
+    :host-context([data-bs-theme='dark']) .menu-panel .danger{color:#ff8f8f}
+    :host-context([data-bs-theme='dark']) .step.is-dragging{
+      background:rgba(255,255,255,.04);
+      border-color:rgba(255,213,0,.45);
+    }
     @media(max-width:900px){.studio,.split{grid-template-columns:1fr}}
   `,
 })
-export class WorkflowStudioPageComponent implements OnInit {
+export class WorkflowStudioPageComponent implements OnInit, OnDestroy {
   private readonly service = inject(OnboardingService);
   private readonly toast = inject(ToastService);
   readonly loading = signal(true);
@@ -341,8 +404,8 @@ export class WorkflowStudioPageComponent implements OnInit {
   readonly editor = signal<Editor | null>(null);
   readonly openMenu = signal<string | null>(null);
   readonly expanded = signal<Set<number>>(new Set());
-  readonly dragCode = signal<string | null>(null);
-  readonly overCode = signal<string | null>(null);
+  readonly dragSession = signal<DragSession | null>(null);
+  readonly previewOrder = signal<string[] | null>(null);
   readonly error = signal('');
   readonly stepTypes = STEP_TYPES;
   readonly actionTypes = ACTION_TYPES;
@@ -358,6 +421,10 @@ export class WorkflowStudioPageComponent implements OnInit {
     this.loading.set(false);
   }
 
+  ngOnDestroy(): void {
+    this.clearDrag(false);
+  }
+
   select(id: number): void {
     this.selectedId.set(id);
     this.closeMenus();
@@ -365,6 +432,14 @@ export class WorkflowStudioPageComponent implements OnInit {
 
   visibleSteps(item: WorkflowStudioItem): WorkflowStep[] {
     return (item.etapes || []).filter((step) => step.type !== 'debut');
+  }
+
+  displaySteps(item: WorkflowStudioItem): WorkflowStep[] {
+    const steps = this.visibleSteps(item);
+    const order = this.previewOrder();
+    if (!order?.length) return steps;
+    const byCode = new Map(steps.map((step) => [step.code, step]));
+    return order.map((code) => byCode.get(code)).filter((step): step is WorkflowStep => !!step);
   }
 
   isExpanded(id: number): boolean {
@@ -387,51 +462,95 @@ export class WorkflowStudioPageComponent implements OnInit {
     this.openMenu.set(null);
   }
 
-  onDragStart(event: DragEvent, step: WorkflowStep): void {
-    this.dragCode.set(step.code);
-    this.overCode.set(step.code);
+  onGripPointerDown(event: PointerEvent, item: WorkflowStudioItem, step: WorkflowStep): void {
+    if (event.button !== 0 || this.dragSession()) return;
+    event.preventDefault();
+    event.stopPropagation();
     this.closeMenus();
-    event.dataTransfer?.setData('text/plain', step.code);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+
+    const card = (event.currentTarget as HTMLElement).closest('.step') as HTMLElement | null;
+    if (!card) return;
+
+    const rect = card.getBoundingClientRect();
+    const ghost = card.cloneNode(true) as HTMLElement;
+    ghost.classList.add('wf-drag-ghost');
+    ghost.classList.remove('is-dragging');
+    ghost.querySelectorAll('.menu-panel').forEach((node) => node.remove());
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      margin: '0',
+      zIndex: '12000',
+      pointerEvents: 'none',
+      opacity: '0.96',
+      transform: 'scale(1.02)',
+      boxShadow: '0 18px 40px rgba(0,0,0,.28)',
+      borderRadius: '.75rem',
+      border: '1px solid #ffd500',
+      background: getComputedStyle(card).backgroundColor || 'var(--card-bg, #fff)',
+    } as CSSStyleDeclaration);
+    document.body.appendChild(ghost);
+    document.body.classList.add('wf-sorting');
+
+    const order = this.visibleSteps(item).map((s) => s.code);
+    this.previewOrder.set([...order]);
+    this.dragSession.set({
+      code: step.code,
+      workflowId: item.id,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      ghost,
+      pointerId: event.pointerId,
+      order: [...order],
+      originOrder: [...order],
+    });
+
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
   }
 
-  onDragEnd(): void {
-    this.dragCode.set(null);
-    this.overCode.set(null);
-  }
-
-  onListDragOver(event: DragEvent): void {
-    if (!this.dragCode()) return;
+  @HostListener('document:pointermove', ['$event'])
+  onPointerMove(event: PointerEvent): void {
+    const session = this.dragSession();
+    if (!session || event.pointerId !== session.pointerId) return;
     event.preventDefault();
+
+    const x = event.clientX - session.offsetX;
+    const y = event.clientY - session.offsetY;
+    session.ghost.style.left = `${x}px`;
+    session.ghost.style.top = `${y}px`;
+    session.ghost.style.width = `${session.width}px`;
+
+    const nextOrder = this.computeOrderAtPoint(session, event.clientY);
+    if (nextOrder.join('|') !== session.order.join('|')) {
+      session.order = nextOrder;
+      this.previewOrder.set([...nextOrder]);
+    }
   }
 
-  onStepDragOver(event: DragEvent, step: WorkflowStep): void {
-    if (!this.dragCode() || this.dragCode() === step.code) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.overCode.set(step.code);
-  }
-
-  async onStepDrop(event: DragEvent, item: WorkflowStudioItem, target: WorkflowStep): Promise<void> {
-    event.preventDefault();
-    event.stopPropagation();
-    const code = this.dragCode() || event.dataTransfer?.getData('text/plain') || '';
-    this.dragCode.set(null);
-    this.overCode.set(null);
-    if (!code || code === target.code) return;
-    await this.reorderByCode(item, code, target.code);
-  }
-
-  async onListDrop(event: DragEvent, item: WorkflowStudioItem): Promise<void> {
-    event.preventDefault();
-    const code = this.dragCode() || event.dataTransfer?.getData('text/plain') || '';
-    this.dragCode.set(null);
-    this.overCode.set(null);
-    if (!code) return;
-    const steps = this.visibleSteps(item);
-    const last = steps[steps.length - 1];
-    if (!last || last.code === code) return;
-    await this.reorderByCode(item, code, last.code);
+  @HostListener('document:pointerup', ['$event'])
+  @HostListener('document:pointercancel', ['$event'])
+  async onPointerUp(event: PointerEvent): Promise<void> {
+    const session = this.dragSession();
+    if (!session || event.pointerId !== session.pointerId) return;
+    const changed = session.order.join('|') !== session.originOrder.join('|');
+    const workflowId = session.workflowId;
+    const order = [...session.order];
+    this.clearDrag(false);
+    if (!changed) return;
+    try {
+      this.apply(await firstValueFrom(this.service.reorderSteps(workflowId, order)));
+      this.toast.success('Ordre des étapes mis à jour.');
+    } catch (error) {
+      this.toast.error(this.message(error));
+      await this.reload();
+    }
   }
 
   startWorkflow(): void {
@@ -554,26 +673,6 @@ export class WorkflowStudioPageComponent implements OnInit {
     }
   }
 
-  private async reorderByCode(
-    item: WorkflowStudioItem,
-    sourceCode: string,
-    targetCode: string
-  ): Promise<void> {
-    const steps = this.visibleSteps(item);
-    const from = steps.findIndex((step) => step.code === sourceCode);
-    const to = steps.findIndex((step) => step.code === targetCode);
-    if (from < 0 || to < 0 || from === to) return;
-    const codes = steps.map((step) => step.code);
-    const [moved] = codes.splice(from, 1);
-    codes.splice(to, 0, moved);
-    try {
-      this.apply(await firstValueFrom(this.service.reorderSteps(item.id, codes)));
-      this.toast.success('Ordre des étapes mis à jour.');
-    } catch (error) {
-      this.toast.error(this.message(error));
-    }
-  }
-
   async disableStep(step: WorkflowStep): Promise<void> {
     try {
       this.apply(await firstValueFrom(this.service.deactivateStep(step.id)));
@@ -590,6 +689,38 @@ export class WorkflowStudioPageComponent implements OnInit {
     } catch (error) {
       this.toast.error(this.message(error));
     }
+  }
+
+  private computeOrderAtPoint(session: DragSession, clientY: number): string[] {
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>('.steps .step[data-step-code]')
+    ).filter((card) => card.getAttribute('data-step-code') !== session.code);
+    const without = session.order.filter((code) => code !== session.code);
+    if (!without.length) return [session.code];
+
+    let insertAt = without.length;
+    for (const card of cards) {
+      const code = card.getAttribute('data-step-code') || '';
+      const rect = card.getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        const idx = without.indexOf(code);
+        insertAt = idx < 0 ? without.length : idx;
+        break;
+      }
+    }
+    const next = [...without];
+    next.splice(insertAt, 0, session.code);
+    return next;
+  }
+
+  private clearDrag(_commit: boolean): void {
+    const session = this.dragSession();
+    if (session?.ghost?.parentElement) {
+      session.ghost.remove();
+    }
+    document.body.classList.remove('wf-sorting');
+    this.dragSession.set(null);
+    this.previewOrder.set(null);
   }
 
   private payloadStep() {
