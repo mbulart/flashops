@@ -30,6 +30,7 @@ public final class AgenceAdminDtos {
       String region,
       String zone,
       @JsonProperty("responsable_zone") String responsableZone,
+      @JsonProperty("responsable_zone_id") Integer responsableZoneId,
       Integer parentAgenceId,
       @JsonProperty("mere_code") String mereCode,
       @JsonProperty("mere_nom") String mereNom,
@@ -57,5 +58,6 @@ public final class AgenceAdminDtos {
       BigDecimal longitude,
       Integer regionId,
       Integer zoneId,
-      Integer parentAgenceId) {}
+      Integer parentAgenceId,
+      @JsonProperty("responsable_zone_id") Integer responsableZoneId) {}
 }

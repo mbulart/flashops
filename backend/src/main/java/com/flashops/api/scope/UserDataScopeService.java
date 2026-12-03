@@ -101,15 +101,19 @@ public class UserDataScopeService {
         """
         SELECT DISTINCT d.agence_id
         FROM pilotage.dim_agence AS d
-        INNER JOIN pilotage.dim_zone AS zn ON zn.zone_id = d.zone_id
-        INNER JOIN public.zones AS z
+        LEFT JOIN pilotage.dim_zone AS zn ON zn.zone_id = d.zone_id
+        LEFT JOIN public.zones AS z
           ON lower(btrim(z.libelle)) = lower(btrim(zn.libelle))
           OR (zn.code IS NOT NULL AND lower(btrim(z.code)) = lower(btrim(zn.code)))
-        WHERE z.responsable_zone_id = ?
-          AND d.agence_id <> 0
+        WHERE d.agence_id <> 0
+          AND (
+            z.responsable_zone_id = ?
+            OR d.responsable_zone_id = ?
+          )
         ORDER BY d.agence_id
         """,
         (rs, i) -> rs.getInt("agence_id"),
+        responsableZoneId,
         responsableZoneId);
   }
 

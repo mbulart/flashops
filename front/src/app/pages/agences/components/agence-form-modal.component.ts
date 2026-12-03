@@ -2,9 +2,10 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AgenceAdmin, AgenceAdminInput } from '../../../core/models/agences.models';
-import { GeoPoint } from '../../../core/models/api.models';
+import { GeoPoint, ResponsableZoneRef } from '../../../core/models/api.models';
 import { PilotageReseauRef } from '../../../core/models/pilotage.models';
 import { AppSettingsService } from '../../../core/services/app-settings.service';
+import { AgencySearchSelectComponent } from '../../../shared/components/agency-search-select/agency-search-select.component';
 import { GeoMapComponent } from '../../../shared/components/geo-map/geo-map.component';
 
 export type AgenceFormModel = AgenceAdminInput & {
@@ -15,7 +16,7 @@ export type AgenceFormModel = AgenceAdminInput & {
 @Component({
   selector: 'app-agence-form-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, GeoMapComponent],
+  imports: [CommonModule, FormsModule, GeoMapComponent, AgencySearchSelectComponent],
   template: `
     @if (open) {
       <div class="parametrages-modal-backdrop agence-form-backdrop">
@@ -110,15 +111,31 @@ export type AgenceFormModel = AgenceAdminInput & {
                     <textarea id="ag-adresse" class="form-control" rows="2" name="adresse" [(ngModel)]="form.adresse" maxlength="500"></textarea>
                   </div>
                   <div class="col-12">
-                    <label class="form-label" for="ag-mere">Agence mère (ID)</label>
-                    <input
-                      id="ag-mere"
-                      type="number"
-                      class="form-control"
-                      name="mere"
-                      [(ngModel)]="form.parentAgenceId"
-                      min="1"
-                      placeholder="agence_id de la mère"
+                    <label class="form-label" for="ag-rz">Responsable de zone (RZ)</label>
+                    <select
+                      id="ag-rz"
+                      class="form-select"
+                      name="rz"
+                      [(ngModel)]="form.responsable_zone_id"
+                    >
+                      <option [ngValue]="null">— RZ de la zone —</option>
+                      @for (rz of responsables; track rz.id) {
+                        <option [ngValue]="rz.id">{{ rz.nom }} ({{ rz.code }})</option>
+                      }
+                    </select>
+                    <p class="form-text mb-0">
+                      Cas particulier : rattacher un RZ même si l’agence est hors de sa zone.
+                    </p>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label">Agence mère</label>
+                    <app-agency-search-select
+                      [selectedId]="form.parentAgenceId ?? null"
+                      [selectedLabel]="parentLabel()"
+                      [excludeId]="editingId"
+                      emptyLabel="Aucune agence mère"
+                      placeholder="Rechercher l’agence mère…"
+                      (agencyIdChange)="onParentChange($event)"
                     />
                   </div>
                   <div class="col-md-6">
@@ -238,6 +255,7 @@ export class AgenceFormModalComponent implements OnChanges {
   @Input() regions: PilotageReseauRef[] = [];
   @Input() zones: PilotageReseauRef[] = [];
   @Input() categories: string[] = [];
+  @Input() responsables: ResponsableZoneRef[] = [];
   @Output() cancel = new EventEmitter<void>();
   @Output() save = new EventEmitter<AgenceAdminInput>();
   @Output() regionChange = new EventEmitter<number | null>();
@@ -245,6 +263,7 @@ export class AgenceFormModalComponent implements OnChanges {
   form: AgenceFormModel = this.emptyForm();
   private initialLat: number | null = null;
   private initialLng: number | null = null;
+  private parentLabelValue = '';
 
   readonly confirmLatLngOpen = signal(false);
   readonly pendingLat = signal<number | null>(null);
@@ -258,10 +277,17 @@ export class AgenceFormModalComponent implements OnChanges {
     return (this.form.nom || this.form.code_agence || '').trim();
   }
 
+  parentLabel(): string {
+    return this.parentLabelValue;
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open'] || changes['agency'] || changes['editingId']) {
       if (this.open) {
         this.form = this.agency ? this.fromAgency(this.agency) : this.emptyForm();
+        this.parentLabelValue = this.agency
+          ? formatParentLabel(this.agency.mere_code, this.agency.mere_nom, this.agency.parentAgenceId)
+          : '';
         this.initialLat = this.form.latitude;
         this.initialLng = this.form.longitude;
         this.confirmLatLngOpen.set(false);
@@ -270,13 +296,17 @@ export class AgenceFormModalComponent implements OnChanges {
   }
 
   zonesForRegion(): PilotageReseauRef[] {
-    // zones already filtered by parent page for selected region when possible
     return this.zones;
   }
 
   onRegionChange(): void {
     this.form.zoneId = null;
     this.regionChange.emit(this.form.regionId ?? null);
+  }
+
+  onParentChange(id: number | null): void {
+    this.form.parentAgenceId = id;
+    if (id == null) this.parentLabelValue = '';
   }
 
   mapPoints(): GeoPoint[] {
@@ -349,6 +379,7 @@ export class AgenceFormModalComponent implements OnChanges {
       regionId: this.form.regionId,
       zoneId: this.form.zoneId,
       parentAgenceId: this.form.parentAgenceId || null,
+      responsable_zone_id: this.form.responsable_zone_id || null,
     });
   }
 
@@ -370,6 +401,7 @@ export class AgenceFormModalComponent implements OnChanges {
       regionId: null,
       zoneId: null,
       parentAgenceId: null,
+      responsable_zone_id: null,
     };
   }
 
@@ -391,8 +423,17 @@ export class AgenceFormModalComponent implements OnChanges {
       regionId: a.regionId,
       zoneId: a.zoneId,
       parentAgenceId: a.parentAgenceId,
+      responsable_zone_id: a.responsable_zone_id ?? null,
     };
   }
+}
+
+function formatParentLabel(code: string, nom: string, id: number | null): string {
+  if (id == null || id <= 0) return '';
+  const c = (code || '').trim();
+  const n = (nom || '').trim();
+  if (c && n) return `${c} — ${n}`;
+  return c || n || `Agence #${id}`;
 }
 
 function round6(n: number | null | undefined): number | null {

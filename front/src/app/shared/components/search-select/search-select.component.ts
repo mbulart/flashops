@@ -245,6 +245,23 @@ export class SearchSelectComponent implements OnDestroy {
     this.clear();
   }
 
+  /** Préremplit la sélection sans émettre (édition). */
+  setSelection(opt: SearchSelectOption | null): void {
+    if (this.debounce) clearTimeout(this.debounce);
+    if (this.blurTimer) clearTimeout(this.blurTimer);
+    if (!opt) {
+      this.selected.set(null);
+      this.setQuery('');
+      this.initialLoaded = false;
+      this.options.set([]);
+      this.panelOpen.set(false);
+      return;
+    }
+    this.selected.set(opt);
+    this.setQuery(opt.label);
+    this.panelOpen.set(false);
+  }
+
   private setQuery(value: string): void {
     this.syncingQuery = true;
     this.query = value;

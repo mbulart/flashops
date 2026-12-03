@@ -18,6 +18,7 @@ export interface AgenceAdmin {
   region: string;
   zone: string;
   responsable_zone: string;
+  responsable_zone_id: number | null;
   parentAgenceId: number | null;
   mere_code: string;
   mere_nom: string;
@@ -51,6 +52,7 @@ export interface AgenceAdminInput {
   regionId?: number | null;
   zoneId?: number | null;
   parentAgenceId?: number | null;
+  responsable_zone_id?: number | null;
 }
 
 export interface AgenceAdminFilters {

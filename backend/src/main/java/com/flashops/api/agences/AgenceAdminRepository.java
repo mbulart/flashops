@@ -71,10 +71,12 @@ public class AgenceAdminRepository {
              coalesce(nullif(nullif(btrim(rg.libelle), ''), 'Non renseigné'), '') AS region,
              coalesce(nullif(nullif(btrim(zn.libelle), ''), 'Non renseigné'), '') AS zone,
              coalesce(
+               nullif(btrim(rz_direct.nom), ''),
                nullif(btrim(rz.nom), ''),
                nullif(btrim(d.responsable_zone_nom), ''),
                ''
              ) AS responsable_zone,
+             d.responsable_zone_id,
              d.parent_agence_id,
              coalesce(nullif(btrim(mere.code_agence), ''), '') AS mere_code,
              coalesce(nullif(btrim(mere.nom), ''), '') AS mere_nom,
@@ -96,6 +98,7 @@ public class AgenceAdminRepository {
       LEFT JOIN pilotage.dim_zone AS zn ON zn.zone_id = d.zone_id
       LEFT JOIN public.zones AS az ON lower(btrim(az.libelle)) = lower(btrim(zn.libelle))
       LEFT JOIN public.responsables_zone AS rz ON rz.id = az.responsable_zone_id
+      LEFT JOIN public.responsables_zone AS rz_direct ON rz_direct.id = d.responsable_zone_id
       LEFT JOIN pilotage.dim_agence AS mere ON mere.agence_id = d.parent_agence_id
       """
           + ACTIVITY_JOIN;
@@ -158,14 +161,16 @@ public class AgenceAdminRepository {
   }
 
   public int create(AgenceAdminInput body) {
+    Integer rzId = positiveOrNull(body.responsableZoneId());
     Integer id =
         jdbc.queryForObject(
             """
             INSERT INTO pilotage.dim_agence (
               code_agence, nom, nom_commercial, categorie, pos_id, fp_agent,
               ville, commune, province, pays, adresse,
-              latitude, longitude, region_id, zone_id, parent_agence_id
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+              latitude, longitude, region_id, zone_id, parent_agence_id,
+              responsable_zone_id, responsable_zone_nom
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             RETURNING agence_id
             """,
             Integer.class,
@@ -184,11 +189,14 @@ public class AgenceAdminRepository {
             body.longitude(),
             body.regionId(),
             body.zoneId(),
-            body.parentAgenceId());
+            body.parentAgenceId(),
+            rzId,
+            resolveResponsableZoneNom(rzId));
     return id == null ? 0 : id;
   }
 
   public boolean update(int agenceId, AgenceAdminInput body) {
+    Integer rzId = positiveOrNull(body.responsableZoneId());
     int n =
         jdbc.update(
             """
@@ -208,7 +216,9 @@ public class AgenceAdminRepository {
               longitude = ?,
               region_id = ?,
               zone_id = ?,
-              parent_agence_id = ?
+              parent_agence_id = ?,
+              responsable_zone_id = ?,
+              responsable_zone_nom = ?
             WHERE agence_id = ? AND agence_id <> 0
             """,
             blankToNull(body.codeAgence()),
@@ -227,8 +237,40 @@ public class AgenceAdminRepository {
             body.regionId(),
             body.zoneId(),
             body.parentAgenceId(),
+            rzId,
+            resolveResponsableZoneNom(rzId),
             agenceId);
     return n > 0;
+  }
+
+  public boolean responsableZoneExists(int responsableZoneId) {
+    Integer n =
+        jdbc.queryForObject(
+            """
+            SELECT 1
+            FROM public.responsables_zone
+            WHERE id = ?
+            LIMIT 1
+            """,
+            Integer.class,
+            responsableZoneId);
+    return n != null;
+  }
+
+  private String resolveResponsableZoneNom(Integer responsableZoneId) {
+    if (responsableZoneId == null) return null;
+    try {
+      return jdbc.queryForObject(
+          """
+          SELECT nullif(btrim(nom), '')
+          FROM public.responsables_zone
+          WHERE id = ?
+          """,
+          String.class,
+          responsableZoneId);
+    } catch (EmptyResultDataAccessException ex) {
+      return null;
+    }
   }
 
   public List<String> listCategories() {
@@ -476,6 +518,7 @@ public class AgenceAdminRepository {
         rs.getString("region"),
         rs.getString("zone"),
         rs.getString("responsable_zone"),
+        (Integer) rs.getObject("responsable_zone_id"),
         (Integer) rs.getObject("parent_agence_id"),
         rs.getString("mere_code"),
         rs.getString("mere_nom"),
@@ -492,6 +535,10 @@ public class AgenceAdminRepository {
     if (v == null) return null;
     String t = v.trim();
     return t.isEmpty() ? null : t;
+  }
+
+  private static Integer positiveOrNull(Integer v) {
+    return v != null && v > 0 ? v : null;
   }
 
 }

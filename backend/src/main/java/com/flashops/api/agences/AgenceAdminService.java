@@ -32,12 +32,14 @@ public class AgenceAdminService {
 
   public AgenceAdminRow create(AgenceAdminInput body) {
     validateParent(body.parentAgenceId(), null);
+    validateResponsableZone(body.responsableZoneId());
     int id = repo.create(body);
     return get(id);
   }
 
   public AgenceAdminRow update(int agenceId, AgenceAdminInput body) {
     validateParent(body.parentAgenceId(), agenceId);
+    validateResponsableZone(body.responsableZoneId());
     if (!repo.update(agenceId, body)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Agence introuvable");
     }
@@ -55,5 +57,12 @@ public class AgenceAdminService {
     }
     repo.findById(parentId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Agence mère introuvable"));
+  }
+
+  private void validateResponsableZone(Integer responsableZoneId) {
+    if (responsableZoneId == null || responsableZoneId <= 0) return;
+    if (!repo.responsableZoneExists(responsableZoneId)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Responsable de zone introuvable");
+    }
   }
 }

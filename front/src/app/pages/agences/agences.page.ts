@@ -16,11 +16,13 @@ import {
   PilotageDomaineOption,
   PilotageReseauRef,
 } from '../../core/models/pilotage.models';
+import { ResponsableZoneRef } from '../../core/models/api.models';
 import { AgencesService } from '../../core/services/agences.service';
 import { AppSettingsService } from '../../core/services/app-settings.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PilotageService } from '../../core/services/pilotage.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ZoneReferentielService } from '../../core/services/zone-referentiel.service';
 import { FilterPanelComponent } from '../../shared/components/filter-panel/filter-panel.component';
 import {
   MultiSelectComponent,
@@ -408,6 +410,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       [regions]="regions()"
       [zones]="editorZones()"
       [categories]="categories()"
+      [responsables]="responsables()"
       (cancel)="closeEditor()"
       (save)="saveAgency($event)"
       (regionChange)="loadZones($event != null ? [$event] : [])"
@@ -635,6 +638,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
 export class AgencesPageComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly agencesApi = inject(AgencesService);
+  private readonly zonesApi = inject(ZoneReferentielService);
   private readonly pilotage = inject(PilotageService);
   private readonly appSettings = inject(AppSettingsService);
   private readonly toast = inject(ToastService);
@@ -677,6 +681,7 @@ export class AgencesPageComponent implements OnInit {
   readonly regions = signal<PilotageReseauRef[]>([]);
   readonly zones = signal<PilotageReseauRef[]>([]);
   readonly categories = signal<string[]>([]);
+  readonly responsables = signal<ResponsableZoneRef[]>([]);
 
   readonly editorOpen = signal(false);
   readonly editingId = signal<number | null>(null);
@@ -722,6 +727,10 @@ export class AgencesPageComponent implements OnInit {
         this.categories.set([...DEFAULT_AGENCE_CATEGORIES]);
         this.restoreFilters();
       },
+    });
+    this.zonesApi.listResponsables().subscribe({
+      next: (rows) => this.responsables.set((rows ?? []).filter((r) => r.actif !== false)),
+      error: () => this.responsables.set([]),
     });
     this.loadZones([]);
   }
