@@ -309,6 +309,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 <th>Localisation</th>
                 <th>Statut</th>
                 <th>Dernière tx</th>
+                <th>Durée tx</th>
                 <th>Mère</th>
                 <th class="text-end" style="width: 2.75rem"></th>
               </tr>
@@ -356,6 +357,14 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   </td>
                   <td class="text-nowrap">{{ formatJour(row.derniere_transaction) }}</td>
                   <td>
+                    <div class="agences-cell-primary text-nowrap">{{ formatTxDuree(row) }}</div>
+                    @if (row.premiere_transaction && row.derniere_transaction) {
+                      <div class="agences-cell-muted text-nowrap">
+                        {{ formatJour(row.premiere_transaction) }} → {{ formatJour(row.derniere_transaction) }}
+                      </div>
+                    }
+                  </td>
+                  <td>
                     @if (row.parentAgenceId) {
                       <div class="agences-cell-primary">{{ row.mere_nom || row.mere_code || row.parentAgenceId }}</div>
                       @if (row.mere_code) {
@@ -382,7 +391,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="8" class="text-center text-muted py-3">
+                  <td colspan="10" class="text-center text-muted py-3">
                     Aucune agence pour ces filtres.
                   </td>
                 </tr>
@@ -979,6 +988,8 @@ export class AgencesPageComponent implements OnInit {
               { label: 'longitude', key: 'longitude' },
               { label: 'premiere_transaction', key: 'premiere_transaction' },
               { label: 'derniere_transaction', key: 'derniere_transaction' },
+              { label: 'duree_transactions', key: 'duree_transactions' },
+              { label: 'duree_jours', key: 'duree_jours' },
               {
                 label: 'statut_activite',
                 key: 'statut_activite',
@@ -991,6 +1002,8 @@ export class AgencesPageComponent implements OnInit {
             rows: rows.map((r) => ({
               ...r,
               statut_activite: r.statut_activite || 'Inactif',
+              duree_transactions: this.formatTxDuree(r),
+              duree_jours: this.txDureeJours(r) ?? '',
             })),
           },
         ],
@@ -1347,6 +1360,22 @@ export class AgencesPageComponent implements OnInit {
     return `${match[3]}/${match[2]}/${match[1]}`;
   }
 
+  /** Durée d’activité tx = 1ʳᵉ transaction → dernière transaction. */
+  formatTxDuree(row: Pick<AgenceAdmin, 'premiere_transaction' | 'derniere_transaction'>): string {
+    const days = this.txDureeJours(row);
+    if (days == null) return '—';
+    return formatDureeFr(days);
+  }
+
+  txDureeJours(row: Pick<AgenceAdmin, 'premiere_transaction' | 'derniere_transaction'>): number | null {
+    const from = parseIsoDate(row.premiere_transaction);
+    const to = parseIsoDate(row.derniere_transaction);
+    if (!from || !to) return null;
+    const ms = to.getTime() - from.getTime();
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    return Math.round(ms / 86_400_000);
+  }
+
   loadZones(regionIds: number[]): void {
     const idSet = new Set(regionIds);
     const labels =
@@ -1361,4 +1390,30 @@ export class AgencesPageComponent implements OnInit {
       error: () => this.zones.set([]),
     });
   }
+}
+
+function parseIsoDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Libellé FR compact : 45 j / 8 mois / 2 ans 3 mois. */
+function formatDureeFr(days: number): string {
+  if (days <= 0) return '0 j';
+  if (days < 30) return `${days} j`;
+  const years = Math.floor(days / 365);
+  const remDays = days - years * 365;
+  const months = Math.floor(remDays / 30);
+  if (years <= 0) {
+    return months <= 0 ? `${days} j` : `${months} mois`;
+  }
+  if (months <= 0) return years === 1 ? '1 an' : `${years} ans`;
+  return `${years === 1 ? '1 an' : `${years} ans`} ${months} mois`;
 }
