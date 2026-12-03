@@ -622,6 +622,7 @@ public class PilotageAnalyticsRepository {
                ) AS heure,
                coalesce(nullif(btrim(p.produit), ''), '') AS produit,
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
+               coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
                coalesce(
                  nullif(btrim(f.expediteur), ''),
@@ -640,7 +641,8 @@ public class PilotageAnalyticsRepository {
             + scope.replace(
                 " FROM pilotage.fait_operation AS f",
                 " FROM pilotage.fait_operation AS f"
-                    + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id")
+                    + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id"
+                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id")
             + """
              ORDER BY d.jour DESC, coalesce(f.date_operation, d.jour::timestamp) DESC, f.operation_id DESC
              LIMIT ? OFFSET ?
@@ -706,6 +708,7 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
                coalesce(nullif(btrim(p.produit), ''), '') AS produit,
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
+               coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
                coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
                coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
@@ -716,7 +719,8 @@ public class PilotageAnalyticsRepository {
             + scope.replace(
                 " FROM pilotage.fait_operation AS f",
                 " FROM pilotage.fait_operation AS f"
-                    + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id")
+                    + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id"
+                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id")
             + """
              ORDER BY d.jour DESC, coalesce(f.date_operation, d.jour::timestamp) DESC, f.operation_id DESC
              LIMIT ? OFFSET ?
@@ -1874,6 +1878,7 @@ public class PilotageAnalyticsRepository {
     String expediteur = rs.getString("expediteur");
     String beneficiaire = rs.getString("beneficiaire");
     String ecran = rs.getString("ecran");
+    String typeOperation = rs.getString("type_operation");
     String operateur = rs.getString("operateur");
     return new AgenceTransactionRow(
         rs.getLong("operation_id"),
@@ -1881,6 +1886,7 @@ public class PilotageAnalyticsRepository {
         heure == null ? "" : heure,
         rs.getString("produit"),
         ecran == null ? "" : ecran,
+        typeOperation == null ? "" : typeOperation,
         operateur == null ? "" : operateur,
         expediteur == null ? "" : expediteur,
         beneficiaire == null ? "" : beneficiaire,
@@ -1900,6 +1906,7 @@ public class PilotageAnalyticsRepository {
         nullToEmpty(rs.getString("agence_nom")),
         nullToEmpty(rs.getString("produit")),
         nullToEmpty(rs.getString("ecran")),
+        nullToEmpty(rs.getString("type_operation")),
         nullToEmpty(rs.getString("operateur")),
         nullToEmpty(rs.getString("expediteur")),
         nullToEmpty(rs.getString("beneficiaire")),
@@ -2248,6 +2255,7 @@ public class PilotageAnalyticsRepository {
       String heure,
       String produit,
       String ecran,
+      String typeOperation,
       String operateur,
       String expediteur,
       String beneficiaire,
@@ -2271,6 +2279,7 @@ public class PilotageAnalyticsRepository {
       String agenceNom,
       String produit,
       String ecran,
+      String typeOperation,
       String operateur,
       String expediteur,
       String beneficiaire,

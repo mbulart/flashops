@@ -363,6 +363,7 @@ export interface PilotageAgenceTransaction {
   heure: string;
   produit: string;
   ecran: string;
+  type_operation: string;
   operateur: string;
   expediteur: string;
   beneficiaire: string;
@@ -389,6 +390,7 @@ export interface PilotageTransactionListItem {
   agence_nom: string;
   produit: string;
   ecran: string;
+  type_operation: string;
   operateur: string;
   expediteur: string;
   beneficiaire: string;

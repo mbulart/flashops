@@ -46,6 +46,7 @@ import {
   buildPilotageProduitChoices,
   pilotageCompactKey,
   pilotageDomaineOptionId,
+  pilotageEcranLabel,
   pilotageEcransForDomain,
   pilotageIsMobileMoneyProduit,
   pilotagePartenaireLabel,
@@ -351,6 +352,8 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     <tr>
                       <th>Date</th>
                       <th>Produit</th>
+                      <th>Sens</th>
+                      <th>Type</th>
                       <th>Opérateur</th>
                       <th>{{ partyFromLabel() }}</th>
                       <th>{{ partyToLabel() }}</th>
@@ -369,6 +372,8 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                           }
                         </td>
                         <td class="clip" [title]="tx.produit || '—'">{{ tx.produit || '—' }}</td>
+                        <td class="clip" [title]="ecranLabel(tx.ecran)">{{ ecranLabel(tx.ecran) }}</td>
+                        <td class="clip" [title]="tx.type_operation || '—'">{{ tx.type_operation || '—' }}</td>
                         <td class="clip" [title]="tx.operateur || '—'">{{ tx.operateur || '—' }}</td>
                         <td class="clip" [title]="tx.expediteur || '—'">{{ tx.expediteur || '—' }}</td>
                         <td class="clip" [title]="tx.beneficiaire || '—'">{{ tx.beneficiaire || '—' }}</td>
@@ -911,6 +916,8 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
 
   readonly fiche = signal<PilotageAgenceFiche | null>(null);
   readonly ficheLoading = signal(false);
+  /** KPIs / commissions recalculés pour le périmètre modal (pas seulement le top dashboard). */
+  readonly agencyStats = signal<PilotageAgenceRank | null>(null);
   readonly txPage = signal<PilotageAgenceTransactionsPage | null>(null);
   readonly txLoading = signal(false);
   readonly txExporting = signal(false);
@@ -1025,8 +1032,10 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
       this.page.set(1);
       this.resetLocalFilters();
       this.fiche.set(null);
+      this.agencyStats.set(null);
       this.txPage.set(null);
       this.loadFiche();
+      this.loadAgencyStats();
       this.loadTransactions();
       return;
     }
@@ -1037,6 +1046,8 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
       this.reloadModalProduits({ seedApplied: true });
       this.page.set(1);
       this.txPage.set(null);
+      this.agencyStats.set(null);
+      this.loadAgencyStats();
       this.loadTransactions();
       return;
     }
@@ -1105,17 +1116,19 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
   }
 
   showCommissions(): boolean {
+    const stats = this.commissionSource();
     if (this.isSagWu()) return true;
     if (this.isCfc()) return true;
     return (
-      Number(this.agency.commission) !== 0 ||
-      Number(this.agency.commissionFcn) !== 0 ||
-      Number(this.agency.commissionAgent) !== 0 ||
-      Number(this.agency.commissionFcnAgent) !== 0
+      Number(stats.commission) !== 0 ||
+      Number(stats.commissionFcn) !== 0 ||
+      Number(stats.commissionAgent) !== 0 ||
+      Number(stats.commissionFcnAgent) !== 0
     );
   }
 
   commissionFields(): { label: string; value: string; title: string }[] {
+    const stats = this.commissionSource();
     const money = (n: number | null | undefined) => formatValeurFr(Number(n) || 0, this.appliedDevise);
     const field = (label: string, value: number | null | undefined) => ({
       label,
@@ -1124,20 +1137,28 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     });
     if (this.isCfc() && !this.isSagWu()) {
       return [
-        field('Commission FCN', this.agency.commissionFcn),
-        field('Commission agent', this.agency.commissionAgent),
-        field('Commission FCN agent', this.agency.commissionFcnAgent),
+        field('Commission FCN', stats.commissionFcn),
+        field('Commission agent', stats.commissionAgent),
+        field('Commission FCN agent', stats.commissionFcnAgent),
       ];
     }
     if (this.isSagWu()) {
-      return [field('Commission', this.agency.commission)];
+      return [field('Commission', stats.commission)];
     }
     return [
-      field('Commission', this.agency.commission),
-      field('Commission FCN', this.agency.commissionFcn),
-      field('Commission agent', this.agency.commissionAgent),
-      field('Commission FCN agent', this.agency.commissionFcnAgent),
+      field('Commission', stats.commission),
+      field('Commission FCN', stats.commissionFcn),
+      field('Commission agent', stats.commissionAgent),
+      field('Commission FCN agent', stats.commissionFcnAgent),
     ];
+  }
+
+  private commissionSource(): PilotageAgenceRank {
+    return this.agencyStats() ?? this.agency;
+  }
+
+  ecranLabel(ecran: string | null | undefined): string {
+    return pilotageEcranLabel(ecran || '') || '—';
   }
 
   isSagWu(): boolean {
@@ -1334,6 +1355,7 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     this.appliedStatutIds = [...this.draftStatutIds];
     this.appliedPartyQuery = this.draftPartyQuery.trim();
     this.page.set(1);
+    this.loadAgencyStats();
     this.loadTransactions();
   }
 
@@ -1541,6 +1563,7 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
         }
         this.onSensChange();
         if (options?.seedApplied && this.inheritParentProduits) {
+          this.loadAgencyStats();
           this.loadTransactions();
         }
       },
@@ -1697,6 +1720,27 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     });
   }
 
+  private loadAgencyStats(): void {
+    const agenceId = this.agency.agenceId;
+    const criteria = {
+      ...this.txCriteria(),
+      agenceIds: [agenceId],
+      agentIds: [],
+    };
+    this.pilotage.loadClassementAgences(criteria, 'top', 1, 1, 'montant').subscribe({
+      next: (page) => {
+        if (this.agency.agenceId !== agenceId) return;
+        const row =
+          (page.items ?? []).find((item) => item.agenceId === agenceId) ?? page.items?.[0] ?? null;
+        this.agencyStats.set(row);
+      },
+      error: () => {
+        if (this.agency.agenceId !== agenceId) return;
+        this.agencyStats.set(null);
+      },
+    });
+  }
+
   private loadTransactions(): void {
     const agenceId = this.agency.agenceId;
     const token = ++this.txToken;
@@ -1709,6 +1753,7 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
       (this.inheritParentProduits && !!this.criteria.produitIds?.length);
     if (productCascade && !produitIds.length) {
       this.txPage.set({ total: 0, page: 1, size: this.pageSize(), moyenne: 0, montantTotal: 0, lignes: [] });
+      this.agencyStats.set(null);
       this.txLoading.set(false);
       this.txError.set(false);
       return;

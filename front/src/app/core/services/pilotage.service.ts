@@ -696,13 +696,17 @@ function normalizeAgenceTransactions(raw: PilotageAgenceTransactionsPage): Pilot
     moyenne: Number(raw?.moyenne ?? 0),
     montantTotal: Number(page?.montantTotal ?? page?.montant_total ?? 0),
     lignes: (raw?.lignes ?? []).map((line) => {
-      const row = line as PilotageAgenceTransaction & { operation_id?: number };
+      const row = line as PilotageAgenceTransaction & {
+        operation_id?: number;
+        typeOperation?: string;
+      };
       return {
         operationId: Number(row.operationId ?? row.operation_id ?? 0),
         jour: row.jour ?? '',
         heure: row.heure ?? '',
         produit: row.produit ?? '',
         ecran: row.ecran ?? '',
+        type_operation: row.type_operation ?? row.typeOperation ?? '',
         operateur: row.operateur ?? '',
         expediteur: row.expediteur ?? '',
         beneficiaire: row.beneficiaire ?? '',
@@ -725,6 +729,7 @@ function normalizeTransactionsPage(raw: PilotageTransactionsPage): PilotageTrans
       const row = line as PilotageTransactionListItem & {
         operation_id?: number;
         agence_id?: number;
+        typeOperation?: string;
       };
       return {
         operationId: Number(row.operationId ?? row.operation_id ?? 0),
@@ -735,6 +740,7 @@ function normalizeTransactionsPage(raw: PilotageTransactionsPage): PilotageTrans
         agence_nom: row.agence_nom ?? '',
         produit: row.produit ?? '',
         ecran: row.ecran ?? '',
+        type_operation: row.type_operation ?? row.typeOperation ?? '',
         operateur: row.operateur ?? '',
         expediteur: row.expediteur ?? '',
         beneficiaire: row.beneficiaire ?? '',

@@ -876,7 +876,7 @@ export class AgencesPageComponent implements OnInit {
   }
 
   private buildAgencyCriteria(): PilotageCriteria {
-    const range = periodPresetRange('30d');
+    const range = periodPresetRange('90d');
     const domaines = (this.domaines().map((d) => d.code) as PilotageDomaine[]).filter(Boolean);
     const useDomaines = domaines.length ? domaines : (['transfert', 'monnaie', 'service'] as PilotageDomaine[]);
     const devises = this.devises().length ? this.devises() : ['USD'];

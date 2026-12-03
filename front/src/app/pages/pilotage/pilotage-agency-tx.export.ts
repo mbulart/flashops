@@ -29,27 +29,30 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
   workbook.created = new Date();
   const ws = workbook.addWorksheet('Transactions', { views: [{ showGridLines: false, state: 'frozen', ySplit: 7 }] });
 
-  ws.mergeCells(1, 1, 1, 8);
+  const colCount = 10;
+  ws.mergeCells(1, 1, 1, colCount);
   ws.getRow(1).height = 8;
-  for (let c = 1; c <= 8; c++) ws.getRow(1).getCell(c).fill = solid(YELLOW);
+  for (let c = 1; c <= colCount; c++) ws.getRow(1).getCell(c).fill = solid(YELLOW);
 
   const title = ws.getRow(4);
   title.height = 24;
   title.getCell(1).value = input.title;
   title.getCell(1).font = { name: 'Calibri', bold: true, size: 15, color: { argb: BLACK } };
-  ws.mergeCells(4, 1, 4, 8);
+  ws.mergeCells(4, 1, 4, colCount);
 
   const sub = ws.getRow(5);
   sub.height = 28;
   sub.getCell(1).value = input.subtitle;
   sub.getCell(1).font = { name: 'Calibri', size: 11, color: { argb: GRAY } };
   sub.getCell(1).alignment = { wrapText: true };
-  ws.mergeCells(5, 1, 5, 8);
+  ws.mergeCells(5, 1, 5, colCount);
 
   const headers = [
     'Date',
     'Heure',
     'Produit',
+    'Sens',
+    'Type',
     'Opérateur',
     'Expéditeur',
     'Bénéficiaire',
@@ -72,6 +75,8 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
       row.jour || '',
       row.heure || '',
       row.produit || '—',
+      row.ecran || '—',
+      row.type_operation || '—',
       row.operateur || '—',
       row.expediteur || '—',
       row.beneficiaire || '—',
@@ -84,7 +89,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
       cell.font = { name: 'Calibri', size: 10, color: { argb: BLACK } };
       cell.border = border();
       if (index % 2 === 1) cell.fill = solid(ZEBRAS);
-      if (i === 7) {
+      if (i === 9) {
         cell.numFmt = '#,##0.00';
         cell.alignment = { horizontal: 'right' };
       }
@@ -100,6 +105,8 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     '',
     '',
     '',
+    '',
+    '',
     input.montantTotal,
   ].forEach((value, i) => {
     const cell = totalRow.getCell(i + 1);
@@ -107,10 +114,10 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     cell.fill = solid(TOTAL_BG);
     cell.font = { name: 'Calibri', bold: true, size: 10, color: { argb: BLACK } };
     cell.border = border();
-    if (i === 7) cell.numFmt = '#,##0.00';
+    if (i === 9) cell.numFmt = '#,##0.00';
   });
 
-  [14, 10, 18, 18, 20, 20, 12, 16].forEach((width, i) => {
+  [14, 10, 18, 12, 16, 18, 20, 20, 12, 16].forEach((width, i) => {
     ws.getColumn(i + 1).width = width;
   });
 

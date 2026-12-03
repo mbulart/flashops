@@ -39,6 +39,7 @@ import {
   pilotageCompactKey,
   pilotageDeviseOptionId,
   pilotageDomaineOptionId,
+  pilotageEcranLabel,
   pilotageEcransForDomain,
   pilotageCategoryOptionId,
   pilotagePartenaireLabel,
@@ -347,6 +348,8 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 <th>Date</th>
                 <th>Agence</th>
                 <th>Produit</th>
+                <th>Sens</th>
+                <th>Type</th>
                 <th>Expéditeur</th>
                 <th>Bénéficiaire</th>
                 <th>Statut</th>
@@ -367,6 +370,8 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     <div class="text-muted small font-monospace">{{ row.code_agence || row.agenceId }}</div>
                   </td>
                   <td class="clip" [title]="row.produit">{{ row.produit || '—' }}</td>
+                  <td class="clip" [title]="ecranLabel(row.ecran)">{{ ecranLabel(row.ecran) }}</td>
+                  <td class="clip" [title]="row.type_operation || '—'">{{ row.type_operation || '—' }}</td>
                   <td class="clip" [title]="row.expediteur">{{ row.expediteur || '—' }}</td>
                   <td class="clip" [title]="row.beneficiaire">{{ row.beneficiaire || '—' }}</td>
                   <td>
@@ -382,7 +387,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="7" class="text-center text-muted py-4">Aucune transaction pour ces filtres.</td>
+                  <td colspan="9" class="text-center text-muted py-4">Aucune transaction pour ces filtres.</td>
                 </tr>
               }
             </tbody>
@@ -867,6 +872,11 @@ export class TransactionsPageComponent implements OnInit {
   formatJour(iso: string): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
     return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || '—';
+  }
+
+  ecranLabel(ecran: string | null | undefined): string {
+    const label = pilotageEcranLabel(ecran || '');
+    return label || '—';
   }
 
   private reload(): void {

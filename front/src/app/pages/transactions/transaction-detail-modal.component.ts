@@ -249,7 +249,8 @@ export class TransactionDetailModalComponent implements OnChanges {
       { label: 'Source', value: this.text(d.source_id), mono: true },
       { label: 'ID externe', value: this.text(d.id_externe), mono: true },
       { label: 'Clé métier', value: this.text(d.cle_metier), mono: true },
-      { label: 'Type opération', value: this.text(d.type_operation), mono: false },
+      { label: 'Type de transfert', value: this.text(d.type_operation), mono: false },
+      { label: 'Sens du transfert', value: this.text(d.ecran), mono: false },
       { label: 'Statut', value: this.text(d.statut), mono: false },
     ];
   }
@@ -261,7 +262,6 @@ export class TransactionDetailModalComponent implements OnChanges {
       { label: 'POS / FP', value: this.text(d.pos_id || d.fp_agent), mono: true },
       { label: 'Produit', value: this.text(d.produit), mono: false },
       { label: 'Module', value: this.text(d.module), mono: false },
-      { label: 'Écran', value: this.text(d.ecran), mono: false },
       { label: 'Partenaire', value: this.text(d.partenaire), mono: false },
       { label: 'Opérateur', value: this.text(d.operateur), mono: false },
       { label: 'Pays origine', value: this.text(d.pays_origine), mono: false },
