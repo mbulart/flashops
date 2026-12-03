@@ -829,7 +829,10 @@ public class PilotageController {
     int userId = AuthSupport.currentUserId();
     UserDataScope scope = dataScope.resolve(userId);
     PilotageProductAccess access = productAccess.resolve(userId);
-    List<Integer> zones = scope.intersectZones(zoneId);
+    // Ne forcer les zones du RZ que si le client filtre explicitement :
+    // sinon le AND geo/zone exclut les agences à assignation RZ directe hors zone.
+    List<Integer> zones =
+        (zoneId == null || zoneId.isEmpty()) ? List.of() : scope.intersectZones(zoneId);
     var query =
         PilotageBundleParams.toQuery(
             productAccess.restrictDomains(userId, domaines),
@@ -874,6 +877,10 @@ public class PilotageController {
   private PilotageAgenceFilterScope scopedGeo(PilotageAgenceFilterScope geo, int userId) {
     UserDataScope scope = dataScope.resolve(userId);
     if (scope.unrestricted()) {
+      return geo;
+    }
+    // Même règle que scopedQuery : pas d'injection automatique des zones RZ.
+    if (geo.zoneIds().isEmpty()) {
       return geo;
     }
     List<Integer> zones = scope.intersectZones(geo.zoneIds());

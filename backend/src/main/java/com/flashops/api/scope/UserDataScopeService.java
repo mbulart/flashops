@@ -96,6 +96,13 @@ public class UserDataScopeService {
         (rs, i) -> rs.getInt("agence_id"));
   }
 
+  /**
+   * Périmètre agences d'un RZ.
+   *
+   * <p>L'assignation directe ({@code dim_agence.responsable_zone_id}) prime : une agence
+   * rattachée à un autre RZ disparaît du périmètre zone, même si sa zone géo lui appartient.
+   * À l'inverse, une assignation directe hors zone entre dans le périmètre du RZ cible.
+   */
   private List<Integer> resolveRzAgenceIds(int responsableZoneId) {
     return jdbc.query(
         """
@@ -107,8 +114,11 @@ public class UserDataScopeService {
           OR (zn.code IS NOT NULL AND lower(btrim(z.code)) = lower(btrim(zn.code)))
         WHERE d.agence_id <> 0
           AND (
-            z.responsable_zone_id = ?
-            OR d.responsable_zone_id = ?
+            d.responsable_zone_id = ?
+            OR (
+              d.responsable_zone_id IS NULL
+              AND z.responsable_zone_id = ?
+            )
           )
         ORDER BY d.agence_id
         """,
