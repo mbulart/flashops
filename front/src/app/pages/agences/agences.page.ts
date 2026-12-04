@@ -156,6 +156,20 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
               <option [ngValue]="true">Sans lat/long</option>
             </select>
           </div>
+          <div class="filter-field">
+            <label class="form-label" for="ag-premiere-year">Année 1ʳᵉ tx</label>
+            <select
+              id="ag-premiere-year"
+              class="form-select form-select-sm"
+              [(ngModel)]="draftPremiereTxYear"
+              title="Agences dont la première transaction tombe dans cette année"
+            >
+              <option [ngValue]="null">Toutes</option>
+              @for (y of premiereTxYearOptions; track y) {
+                <option [ngValue]="y">{{ y }}</option>
+              }
+            </select>
+          </div>
         </div>
 
         <div class="agences-filter-row">
@@ -308,6 +322,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 <th>Réseau</th>
                 <th>Localisation</th>
                 <th>Statut</th>
+                <th>1ʳᵉ tx</th>
                 <th>Dernière tx</th>
                 <th>Durée tx</th>
                 <th>Mère</th>
@@ -355,6 +370,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                       {{ row.statut_activite || 'Inactif' }}
                     </span>
                   </td>
+                  <td class="text-nowrap">{{ formatJour(row.premiere_transaction) }}</td>
                   <td class="text-nowrap">{{ formatJour(row.derniere_transaction) }}</td>
                   <td>
                     <div class="agences-cell-primary text-nowrap">{{ formatTxDuree(row) }}</div>
@@ -391,7 +407,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="10" class="text-center text-muted py-3">
+                  <td colspan="11" class="text-center text-muted py-3">
                     Aucune agence pour ces filtres.
                   </td>
                 </tr>
@@ -658,9 +674,11 @@ export class AgencesPageComponent implements OnInit {
   readonly exportMenuOpen = signal(false);
 
   readonly statutOptions = STATUT_OPTIONS;
+  readonly premiereTxYearOptions = buildPremiereTxYearOptions();
 
   draftActivityDays: number | null = null;
   draftInactiveCustomDays: number | null = null;
+  draftPremiereTxYear: number | null = null;
   draftStatutIds: number[] = [];
   draftSansCoords = false;
   draftIdentifiant = '';
@@ -788,6 +806,7 @@ export class AgencesPageComponent implements OnInit {
   resetFilters(): void {
     this.draftActivityDays = null;
     this.draftInactiveCustomDays = null;
+    this.draftPremiereTxYear = null;
     this.draftStatutIds = [];
     this.draftSansCoords = false;
     this.draftIdentifiant = '';
@@ -1174,6 +1193,7 @@ export class AgencesPageComponent implements OnInit {
       categories: categories.length ? categories : undefined,
       activity_days: this.draftActivityDays,
       inactive_since_days: this.resolveInactiveSinceDays(),
+      premiere_tx_year: this.draftPremiereTxYear,
       statut_activite: statut_activite.length ? statut_activite : undefined,
       sans_coords: this.draftSansCoords || undefined,
       page,
@@ -1212,6 +1232,7 @@ export class AgencesPageComponent implements OnInit {
     this.draftZoneId = this.positiveInt(q.get('zone_id'));
     this.draftActivityDays = this.positiveInt(q.get('activity_days'));
     this.draftInactiveCustomDays = this.positiveInt(q.get('inactive_since_days'));
+    this.draftPremiereTxYear = this.positiveInt(q.get('premiere_tx_year'));
     this.draftSansCoords = q.get('sans_coords') === '1';
     const statuts = this.pipeList(q.get('statut_activite'));
     this.draftStatutIds = STATUT_OPTIONS.filter((option) => statuts.includes(option.label)).map(
@@ -1239,6 +1260,7 @@ export class AgencesPageComponent implements OnInit {
       'categories',
       'activity_days',
       'inactive_since_days',
+      'premiere_tx_year',
       'statut_activite',
       'sans_coords',
       'page',
@@ -1256,6 +1278,7 @@ export class AgencesPageComponent implements OnInit {
       'commune',
       'activity_days',
       'inactive_since_days',
+      'premiere_tx_year',
       'statut_activite',
       'sans_coords',
     ].some((key) => q.has(key));
@@ -1278,6 +1301,7 @@ export class AgencesPageComponent implements OnInit {
         inactive_since_days: filters.inactive_since_days
           ? String(filters.inactive_since_days)
           : null,
+        premiere_tx_year: filters.premiere_tx_year ? String(filters.premiere_tx_year) : null,
         statut_activite: filters.statut_activite?.length
           ? filters.statut_activite.join('|')
           : null,
@@ -1416,4 +1440,13 @@ function formatDureeFr(days: number): string {
   }
   if (months <= 0) return years === 1 ? '1 an' : `${years} ans`;
   return `${years === 1 ? '1 an' : `${years} ans`} ${months} mois`;
+}
+
+/** Années disponibles pour le filtre 1ʳᵉ transaction (récent → ancien). */
+function buildPremiereTxYearOptions(): number[] {
+  const current = new Date().getFullYear();
+  const start = 2015;
+  const years: number[] = [];
+  for (let y = current; y >= start; y--) years.push(y);
+  return years;
 }

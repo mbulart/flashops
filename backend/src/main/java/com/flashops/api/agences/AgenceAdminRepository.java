@@ -393,6 +393,14 @@ public class AgenceAdminRepository {
       args.add(q.inactiveSinceDays());
       args.add(q.inactiveSinceDays());
     }
+    if (q.premiereTxYear() != null && q.premiereTxYear() >= 1990 && q.premiereTxYear() <= 2100) {
+      where.append(
+          """
+           AND last_tx.premiere_tx IS NOT NULL
+           AND EXTRACT(YEAR FROM last_tx.premiere_tx)::int = ?
+          """);
+      args.add(q.premiereTxYear());
+    }
     List<String> asked = q.statutActivites() == null ? List.of() : q.statutActivites();
     boolean wantResilie =
         asked.stream()
