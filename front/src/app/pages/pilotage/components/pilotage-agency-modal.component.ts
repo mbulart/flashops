@@ -1197,7 +1197,8 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
   }
 
   partyToLabel(): string {
-    if (this.isServiceScope()) return 'Client';
+    // « Client » seulement si le périmètre est 100 % services (sinon Bénéficiaire).
+    if (this.isServiceOnlyScope()) return 'Client';
     if (this.appliedEcran === 'envois') return 'Destinataire';
     if (this.appliedEcran === 'retraits') return 'Récepteur';
     return 'Bénéficiaire';
@@ -1214,8 +1215,9 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     return page ? page.montantTotal : this.agency.montant;
   }
 
-  private isServiceScope(): boolean {
-    return this.resolveDomaineCodes(this.appliedDomaineIds).includes('service');
+  private isServiceOnlyScope(): boolean {
+    const codes = this.resolveDomaineCodes(this.appliedDomaineIds);
+    return codes.length > 0 && codes.every((c) => c === 'service');
   }
 
   flashPaymentPartners(): { value: string; label: string }[] {

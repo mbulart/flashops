@@ -710,8 +710,16 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
-               coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
-               coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
+               coalesce(
+                 nullif(btrim(f.expediteur), ''),
+                 nullif(btrim(f.telephone_expediteur), ''),
+                 ''
+               ) AS expediteur,
+               coalesce(
+                 nullif(btrim(f.beneficiaire), ''),
+                 nullif(btrim(f.telephone), ''),
+                 ''
+               ) AS beneficiaire,
                coalesce(s.statut_uniforme, '') AS statut,
                coalesce(nullif(btrim(dv.code), ''), '') AS devise,
                f.montant
