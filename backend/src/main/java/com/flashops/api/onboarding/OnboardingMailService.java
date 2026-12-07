@@ -77,26 +77,45 @@ public class OnboardingMailService {
 
   private void deliverApplicant(
       OnboardingDtos.Candidature candidature, Kind kind, Integer actorId, String note) {
-    String to = applicant(candidature);
-    if (to == null || candidature.jeton() == null || candidature.jeton().isBlank()) {
-      log.warn("candidature {} sans destinataire", candidature.reference());
+    OnboardingDtos.Candidature dossier = withSuiviLink(candidature);
+    String to = applicant(dossier);
+    if (to == null) {
+      log.warn("candidature {} sans destinataire", candidature == null ? "?" : candidature.reference());
       return;
     }
-    String subject = subject(kind, candidature);
+    if (dossier.jeton() == null || dossier.jeton().isBlank()) {
+      log.warn("candidature {} sans lien de suivi — mail requérant non envoyé", dossier.reference());
+      record(actorId, "onboarding.mail.echec", "E-mail non envoyé : lien de suivi manquant", to, dossier, subject(kind, dossier));
+      return;
+    }
+    String subject = subject(kind, dossier);
     try {
       ParametresApplication settings = parameters.requireRow();
-      smtp.send(settings, to, subject, applicantBody(kind, candidature, settings, note));
-      record(actorId, kind.code, kind.label, to, candidature, subject);
+      smtp.send(settings, to, subject, applicantBody(kind, dossier, settings, note));
+      record(actorId, kind.code, kind.label, to, dossier, subject);
     } catch (Exception e) {
-      log.warn("envoi {} {} impossible: {}", kind.code, candidature.reference(), e.getMessage());
-      if (kind == Kind.DRAFT && candidature.id() != null) {
+      log.warn("envoi {} {} impossible: {}", kind.code, dossier.reference(), e.getMessage());
+      if (kind == Kind.DRAFT && dossier.id() != null) {
         try {
-          onboarding.releaseDraftMail(candidature.id());
+          onboarding.releaseDraftMail(dossier.id());
         } catch (Exception release) {
-          log.warn("libération du mail brouillon {} impossible", candidature.reference());
+          log.warn("libération du mail brouillon {} impossible", dossier.reference());
         }
       }
-      record(actorId, "onboarding.mail.echec", "E-mail non délivré au demandeur", to, candidature, subject);
+      record(actorId, "onboarding.mail.echec", "E-mail non délivré au demandeur", to, dossier, subject);
+    }
+  }
+
+  /** Garantit la présence du jeton de suivi pour construire le lien dossier. */
+  private OnboardingDtos.Candidature withSuiviLink(OnboardingDtos.Candidature candidature) {
+    if (candidature == null) return null;
+    if (candidature.jeton() != null && !candidature.jeton().isBlank()) return candidature;
+    if (candidature.id() == null) return candidature;
+    try {
+      return onboarding.get(candidature.id(), false, true);
+    } catch (Exception e) {
+      log.warn("rechargement jeton suivi {} impossible: {}", candidature.reference(), e.getMessage());
+      return candidature;
     }
   }
 
@@ -199,9 +218,11 @@ public class OnboardingMailService {
 
         %s
         %s%s
-        Le suivi de votre dossier est accessible par le lien personnel ci-dessous. Conservez-le : il vous est réservé.
+        Pour consulter ou compléter votre dossier, ouvrez le lien personnel ci-dessous :
 
         %s
+
+        Conservez ce lien : il vous est réservé.
 
         Service des candidatures
         Flash OPS
