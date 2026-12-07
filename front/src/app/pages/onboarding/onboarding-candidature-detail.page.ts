@@ -94,8 +94,9 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
               <button
                 type="button"
                 class="btn btn-sm"
-                [style.background]="action.couleur || '#191919'"
-                [style.color]="ink(action.couleur)"
+                [class.btn-success]="isValidateAction(action)"
+                [style.background]="isValidateAction(action) ? null : (action.couleur || '#191919')"
+                [style.color]="isValidateAction(action) ? null : ink(action.couleur)"
                 (click)="openAction(action)"
               >
                 @if (action.icone) { <i class="bi me-1" [ngClass]="action.icone"></i> }
@@ -334,11 +335,16 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
     .mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
     .meter{display:block;height:.28rem;margin-top:.45rem;border-radius:999px;background:#f0e7b0;overflow:hidden}
     .meter b{display:block;height:100%;background:#ffd500}
-    .parcours{display:flex;gap:.5rem;overflow:auto;margin:0 0 1rem;padding-bottom:.2rem}
-    .parcours article{display:grid;justify-items:center;gap:.3rem;min-width:7.5rem;flex:1;text-align:center;color:var(--bs-secondary-color);font-size:.75rem}
-    .parcours i{width:.7rem;height:.7rem;border-radius:50%;display:block;box-shadow:0 0 0 4px #f6f6f4}
-    .parcours .is-done{color:#146c36}.parcours .is-current{color:#191919;font-weight:700}
-    .parcours .is-current i{box-shadow:0 0 0 4px #fff4c2}
+    .parcours{display:flex;gap:.5rem;overflow-x:auto;overflow-y:hidden;margin:0 0 1rem;padding:.55rem .2rem .4rem}
+    .parcours article{display:grid;justify-items:center;gap:.35rem;min-width:7.5rem;flex:1;text-align:center;color:var(--bs-secondary-color);font-size:.75rem;line-height:1.25}
+    .parcours i{width:.7rem;height:.7rem;border-radius:50%;display:block;box-sizing:content-box;border:4px solid var(--bs-body-bg);background:#d0d0d0}
+    .parcours .is-done{color:#146c36;font-weight:600}
+    .parcours .is-current{color:var(--bs-body-color);font-weight:700}
+    .parcours .is-current i{border-color:#fff4c2}
+    :host-context([data-bs-theme='dark']) .parcours article{color:rgba(243,243,243,.82)}
+    :host-context([data-bs-theme='dark']) .parcours .is-done{color:#75b798}
+    :host-context([data-bs-theme='dark']) .parcours .is-current{color:#fff}
+    :host-context([data-bs-theme='dark']) .parcours .is-current i{border-color:#e0a100}
     .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
     .span-2{grid-column:span 2}
     .tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}
@@ -472,6 +478,13 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
 
   ink(color?: string): string {
     return ['#ffd500', '#e0a100', '#f0e7b0', '#fff4c2'].includes((color || '').toLowerCase()) ? '#191919' : '#fff';
+  }
+
+  isValidateAction(action: WorkflowAction): boolean {
+    const code = (action.code || '').toLocaleLowerCase('fr-FR');
+    const type = (action.type_action || '').toLocaleLowerCase('fr-FR');
+    const label = `${action.texte_bouton || ''} ${action.libelle || ''}`.toLocaleLowerCase('fr-FR');
+    return type === 'validate' || code.includes('valider') || label.includes('valider');
   }
 
   docLabel(doc: CandidatureDocument): string {
