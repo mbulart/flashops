@@ -12,6 +12,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SectionCardComponent } from '../../shared/components/section-card/section-card.component';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { TableActionsMenuComponent } from '../parametrages/components/table-actions-menu.component';
 
 type DetailTab = 'apercu' | 'entreprise' | 'points' | 'documents' | 'workflow';
 
@@ -34,7 +35,7 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
 @Component({
   selector: 'app-onboarding-candidature-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, SectionCardComponent, SkeletonComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PageHeaderComponent, SectionCardComponent, SkeletonComponent, TableActionsMenuComponent],
   template: `
     <app-page-header [title]="item()?.reference || 'Candidature'" subtitle="Détail du dossier">
       <div actions class="d-flex flex-wrap gap-2">
@@ -108,7 +109,7 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
       }
       <nav class="nav nav-tabs mb-3">
         @for (tab of tabs; track tab.key) {
-          <button class="nav-link" [class.active]="activeTab() === tab.key" (click)="activeTab.set(tab.key)">{{ tab.label }}</button>
+          <button type="button" class="nav-link" [class.active]="activeTab() === tab.key" (click)="selectTab(tab.key)">{{ tab.label }}</button>
         }
       </nav>
       <app-section-card>
@@ -216,13 +217,21 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
                   </div>
                   <div class="doc-side">
                     @if (doc.a_fichier) {
-                      <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="previewBusy()" (click)="openPreview(doc)">
-                        <i class="bi bi-eye me-1"></i>Voir
-                      </button>
-                    }
-                    @if (canTreat() && doc.a_fichier && doc.statut !== 'conforme') {
-                      <button type="button" class="btn btn-outline-success btn-sm" [disabled]="acting()" (click)="validateDocument(doc)">Valider</button>
-                      <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="acting()" (click)="rejectDocument(doc)">Rejeter</button>
+                      <app-table-actions-menu #docMenu>
+                        @if (doc.a_fichier) {
+                          <button type="button" class="table-actions-menu__item" [disabled]="previewBusy()" (click)="openPreview(doc); docMenu.close()">
+                            <i class="bi bi-eye"></i>Voir
+                          </button>
+                        }
+                        @if (canTreat() && doc.a_fichier && doc.statut !== 'conforme') {
+                          <button type="button" class="table-actions-menu__item is-ok" [disabled]="acting()" (click)="validateDocument(doc); docMenu.close()">
+                            <i class="bi bi-check2"></i>Valider
+                          </button>
+                          <button type="button" class="table-actions-menu__item is-ko" [disabled]="acting()" (click)="rejectDocument(doc); docMenu.close()">
+                            <i class="bi bi-x-lg"></i>Rejeter
+                          </button>
+                        }
+                      </app-table-actions-menu>
                     }
                     <em class="pill" [ngClass]="tone(doc.statut || (doc.a_fichier ? 'fourni' : 'a_fournir'))">
                       {{ docLabel(doc) }}
@@ -359,6 +368,8 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
     .doc-name{display:grid;gap:.05rem;min-width:0}
     .doc-name strong{font-size:.92rem}
     .doc-side{display:flex;align-items:center;gap:.65rem;flex:0 0 auto}
+    :host ::ng-deep .table-actions-menu__item.is-ok{color:#146c36}
+    :host ::ng-deep .table-actions-menu__item.is-ko{color:#9b2c2c}
     .file-modal{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem}
     .file-dialog{width:min(920px,100%);max-height:min(92vh,820px);background:var(--bs-body-bg);border-radius:.75rem;display:flex;flex-direction:column;overflow:hidden}
     .file-dialog header,.file-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem .9rem}
@@ -415,6 +426,7 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
   ];
 
   async ngOnInit(): Promise<void> {
+    this.activeTab.set(this.tabFromQuery(this.route.snapshot.queryParamMap.get('tab')));
     try {
       this.item.set(await firstValueFrom(this.service.getCandidature(this.route.snapshot.paramMap.get('id')!)));
     } catch {
@@ -422,6 +434,22 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
     } finally {
       this.loading.set(false);
     }
+  }
+
+  selectTab(tab: DetailTab): void {
+    if (this.activeTab() === tab) return;
+    this.activeTab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      replaceUrl: true,
+      queryParams: { tab: tab === 'apercu' ? null : tab },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  private tabFromQuery(raw: string | null): DetailTab {
+    const key = (raw || '').trim().toLocaleLowerCase('fr-FR');
+    return this.tabs.some((tab) => tab.key === key) ? (key as DetailTab) : 'apercu';
   }
 
   ngOnDestroy(): void {
