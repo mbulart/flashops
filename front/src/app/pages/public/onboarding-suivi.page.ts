@@ -249,6 +249,7 @@ export class OnboardingSuiviPageComponent implements OnInit {
   readonly loading = signal(false);
   readonly candidature = signal<Candidature | null>(null);
   readonly uploadingCode = signal<string | null>(null);
+  readonly refs = signal<OnboardingReferentiels>({});
   readonly preview = signal<PreviewState | null>(null);
   readonly previewUrl = computed<SafeResourceUrl | null>(() => {
     const current = this.preview();
@@ -258,7 +259,6 @@ export class OnboardingSuiviPageComponent implements OnInit {
   });
 
   private jeton = '';
-  private refs: OnboardingReferentiels = {};
 
   ngOnInit(): void {
     void this.loadRefs();
@@ -355,12 +355,12 @@ export class OnboardingSuiviPageComponent implements OnInit {
   formeLabel(code?: string | null): string {
     const key = (code || '').trim();
     if (!key) return '—';
-    const hit = (this.refs.formes_juridiques || []).find((item) => item.code === key);
+    const hit = (this.refs().formes_juridiques || []).find((item) => item.code === key);
     return hit?.libelle || key;
   }
 
   serviceLabel(code: string): string {
-    const hit = (this.refs.services || []).find((item) => item.code === code);
+    const hit = (this.refs().services || []).find((item) => item.code === code);
     return hit?.libelle || code;
   }
 
@@ -436,9 +436,9 @@ export class OnboardingSuiviPageComponent implements OnInit {
 
   private async loadRefs(): Promise<void> {
     try {
-      this.refs = (await firstValueFrom(this.service.referentiels())) || {};
+      this.refs.set((await firstValueFrom(this.service.referentiels())) || {});
     } catch {
-      this.refs = {};
+      this.refs.set({});
     }
   }
 
