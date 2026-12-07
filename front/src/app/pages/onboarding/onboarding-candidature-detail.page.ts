@@ -217,7 +217,7 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
                   </div>
                   <div class="doc-side">
                     @if (doc.a_fichier) {
-                      <app-table-actions-menu #docMenu>
+                      <app-table-actions-menu #docMenu placement="side" [compact]="true">
                         @if (doc.a_fichier) {
                           <button type="button" class="table-actions-menu__item" [disabled]="previewBusy()" (click)="openPreview(doc); docMenu.close()">
                             <i class="bi bi-eye"></i>Voir
@@ -364,10 +364,14 @@ const DOC_VALUE_FIELDS: Record<string, string> = {
     .pill.is-muted{background:#f6f6f4;color:#4d4d4d;border:1px solid var(--bs-border-color)}
     .nav-link{color:var(--bs-secondary-color)}.nav-link.active{color:var(--bs-body-color);font-weight:600}
     .points th{font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;color:var(--bs-secondary-color);white-space:nowrap}
-    .list > div{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--bs-border-color)}
-    .doc-name{display:grid;gap:.05rem;min-width:0}
-    .doc-name strong{font-size:.92rem}
-    .doc-side{display:flex;align-items:center;gap:.65rem;flex:0 0 auto}
+    .points td{padding:.35rem .5rem;font-size:.82rem;vertical-align:middle}
+    .points th{padding:.35rem .5rem}
+    .list > div{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.42rem 0;border-bottom:1px solid var(--bs-border-color)}
+    .doc-name{display:grid;gap:0;min-width:0}
+    .doc-name strong{font-size:.82rem;font-weight:600;line-height:1.25}
+    .doc-name small{font-size:.7rem;line-height:1.2}
+    .doc-side{display:flex;align-items:center;gap:.4rem;flex:0 0 auto}
+    .doc-side .pill{padding:.1rem .42rem;font-size:.66rem;font-weight:650}
     :host ::ng-deep .table-actions-menu__item.is-ok{color:#146c36}
     :host ::ng-deep .table-actions-menu__item.is-ko{color:#9b2c2c}
     .file-modal{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem}
