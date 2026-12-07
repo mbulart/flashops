@@ -227,6 +227,7 @@ public class OnboardingService {
   @Transactional
   public OnboardingDtos.Candidature decideDocument(
       long candidatureId, String typeCode, int userId, String decision, String commentaire) {
+    String code = safeType(typeCode);
     String statut = switch (decision == null ? "" : decision.trim().toLowerCase()) {
       case "valide", "conforme" -> "conforme";
       case "rejete", "rejeté", "non_conforme" -> "non_conforme";
@@ -236,12 +237,28 @@ public class OnboardingService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "le motif de rejet est requis");
     }
     String note = commentaire == null || commentaire.isBlank() ? null : commentaire.trim();
-    onboarding.decideDocument(candidatureId, typeCode, statut, note, userId);
+    onboarding.decideDocument(candidatureId, code, statut, note, userId);
     workflows.logDocument(
         candidatureId, userId,
         "conforme".equals(statut) ? "DOCUMENT_VALIDE" : "DOCUMENT_REJETE",
         "conforme".equals(statut) ? "Document validé" : "Document rejeté",
-        typeCode + (commentaire == null || commentaire.isBlank() ? "" : " — " + commentaire.trim()));
+        code + (note == null ? "" : " — " + note));
+    if ("non_conforme".equals(statut)) {
+      OnboardingDtos.Document doc = documentOf(candidatureId, code);
+      String label = doc.typeLibelle() == null || doc.typeLibelle().isBlank() ? code : doc.typeLibelle();
+      mail.notifyDocumentRejected(onboarding.get(candidatureId, false, true), userId, label, note);
+    }
+    return onboarding.get(candidatureId, true, false);
+  }
+
+  @Transactional
+  public OnboardingDtos.Candidature saveDocumentValeur(
+      long candidatureId, String typeCode, String valeur) {
+    String code = safeType(typeCode);
+    if (!onboarding.saveDocumentValeur(candidatureId, code, valeur)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "ce type de document n'accepte pas de saisie manuelle");
+    }
     return onboarding.get(candidatureId, true, false);
   }
 

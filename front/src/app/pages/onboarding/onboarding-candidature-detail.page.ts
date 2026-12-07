@@ -16,11 +16,20 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
 type DetailTab = 'apercu' | 'entreprise' | 'points' | 'documents' | 'workflow';
 
 interface DocPreview {
+  typeCode: string;
   title: string;
   name: string;
   kind: 'image' | 'pdf' | 'other';
   url: string;
+  fieldLabel?: string;
 }
+
+const DOC_VALUE_FIELDS: Record<string, string> = {
+  RCCM: 'Numéro RCCM',
+  IDNAT: 'Identification nationale',
+  NIF: "Numéro d'impôt",
+  PIECE_RL: "N° pièce d'identité du gérant",
+};
 
 @Component({
   selector: 'app-onboarding-candidature-detail',
@@ -271,7 +280,7 @@ interface DocPreview {
               <strong id="doc-preview-title">{{ file.title }}</strong>
               <small>{{ file.name }}</small>
             </div>
-            <button type="button" class="btn-close" aria-label="Fermer" (click)="closePreview()"></button>
+            <button type="button" class="btn-close" aria-label="Fermer" [disabled]="savingValue()" (click)="closePreview()"></button>
           </header>
           <div class="file-stage">
             @if (file.kind === 'image') {
@@ -284,9 +293,31 @@ interface DocPreview {
               <p>Cet aperçu n’est pas disponible pour ce format.</p>
             }
           </div>
+          @if (file.fieldLabel) {
+            <div class="doc-value">
+              <label>
+                {{ file.fieldLabel }}
+                <input
+                  class="form-control form-control-sm"
+                  name="docValue"
+                  [(ngModel)]="docValue"
+                  [disabled]="savingValue()"
+                  placeholder="Saisir la valeur lue sur le document"
+                />
+              </label>
+              <button
+                type="button"
+                class="btn btn-outline-dark btn-sm"
+                [disabled]="savingValue() || !docValue.trim()"
+                (click)="savePreviewValue()"
+              >
+                {{ savingValue() ? 'Enregistrement…' : 'Enregistrer' }}
+              </button>
+            </div>
+          }
           <footer>
             <a class="btn btn-outline-secondary btn-sm" [href]="file.url" [attr.download]="file.name">Télécharger</a>
-            <button type="button" class="btn btn-primary btn-sm" (click)="closePreview()">Fermer</button>
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="savingValue()" (click)="closePreview()">Fermer</button>
           </footer>
         </div>
       </div>
@@ -329,6 +360,8 @@ interface DocPreview {
     .file-dialog header div{display:grid}
     .file-dialog header small{color:var(--bs-secondary-color)}
     .file-dialog footer{border-top:1px solid var(--bs-border-color);justify-content:flex-end}
+    .doc-value{display:flex;align-items:flex-end;gap:.65rem;padding:.7rem .9rem;border-top:1px solid var(--bs-border-color);background:#fafaf8}
+    .doc-value label{flex:1;display:grid;gap:.25rem;font-size:.78rem;font-weight:650;color:var(--bs-secondary-color);margin:0}
     .action-dialog{width:min(520px,100%);background:var(--bs-body-bg);border-radius:.75rem;padding:1rem;display:grid;gap:.75rem}
     .action-dialog header,.action-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
     .action-dialog label{display:grid;gap:.3rem;font-size:.82rem;font-weight:650}
@@ -354,11 +387,13 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
   readonly loading = signal(true);
   readonly deleting = signal(false);
   readonly previewBusy = signal(false);
+  readonly savingValue = signal(false);
   readonly acting = signal(false);
   readonly pendingAction = signal<WorkflowAction | null>(null);
   readonly actionError = signal('');
   readonly preview = signal<DocPreview | null>(null);
   commentaire = '';
+  docValue = '';
   readonly previewUrl = computed<SafeResourceUrl | null>(() => {
     const file = this.preview();
     return file?.kind === 'pdf' ? this.sanitizer.bypassSecurityTrustResourceUrl(file.url) : null;
@@ -447,7 +482,8 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
   }
 
   async openPreview(doc: CandidatureDocument): Promise<void> {
-    const id = this.item()?.id;
+    const current = this.item();
+    const id = current?.id;
     if (!id || !doc.a_fichier || this.previewBusy()) return;
     this.previewBusy.set(true);
     try {
@@ -460,11 +496,14 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
           ? 'pdf'
           : 'other';
       this.closePreview();
+      this.docValue = this.currentDocValue(doc.type_code, current);
       this.preview.set({
+        typeCode: doc.type_code,
         title: doc.type_libelle || doc.type_code,
         name,
         kind,
         url: URL.createObjectURL(blob),
+        fieldLabel: DOC_VALUE_FIELDS[doc.type_code],
       });
     } catch {
       this.toast.error('Impossible d’ouvrir le document.');
@@ -473,10 +512,48 @@ export class OnboardingCandidatureDetailPageComponent implements OnInit, OnDestr
     }
   }
 
+  async savePreviewValue(): Promise<void> {
+    const file = this.preview();
+    const id = this.item()?.id;
+    if (!file?.fieldLabel || !id || this.savingValue()) return;
+    const valeur = this.docValue.trim();
+    if (!valeur) {
+      this.toast.error('Saisissez la valeur lue sur le document.');
+      return;
+    }
+    this.savingValue.set(true);
+    try {
+      this.item.set(await firstValueFrom(this.service.saveDocumentValeur(id, file.typeCode, valeur)));
+      this.docValue = valeur;
+      this.toast.success('Valeur enregistrée.');
+    } catch (error) {
+      this.toast.error(this.httpMessage(error, 'Impossible d’enregistrer cette valeur.'));
+    } finally {
+      this.savingValue.set(false);
+    }
+  }
+
   closePreview(): void {
+    if (this.savingValue()) return;
     const current = this.preview();
     if (current) URL.revokeObjectURL(current.url);
     this.preview.set(null);
+    this.docValue = '';
+  }
+
+  private currentDocValue(typeCode: string, c: Candidature): string {
+    switch (typeCode) {
+      case 'RCCM':
+        return (c.entreprise?.rccm || '').trim();
+      case 'IDNAT':
+        return (c.entreprise?.id_nat || '').trim();
+      case 'NIF':
+        return (c.entreprise?.nif || '').trim();
+      case 'PIECE_RL':
+        return (c.representant?.piece_identite || '').trim();
+      default:
+        return '';
+    }
   }
 
   label(value: string | null | undefined, fallback = '—'): string {

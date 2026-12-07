@@ -64,6 +64,17 @@ public class OnboardingMailService {
     schedule(() -> deliverApplicant(candidature, Kind.PROGRESS, actorId, note));
   }
 
+  public void notifyDocumentRejected(
+      OnboardingDtos.Candidature candidature, Integer actorId, String documentLabel, String motif) {
+    String label = documentLabel == null || documentLabel.isBlank() ? "document" : documentLabel.trim();
+    String reason = motif == null || motif.isBlank() ? null : motif.trim();
+    String note = reason == null
+        ? "Le document « " + label + " » a été rejeté. Merci de le redéposer via votre lien de suivi."
+        : "Le document « " + label + " » a été rejeté. Motif : " + reason
+            + "\nMerci de le redéposer via votre lien de suivi.";
+    schedule(() -> deliverApplicant(candidature, Kind.DOC_REJECTED, actorId, note));
+  }
+
   private void deliverApplicant(
       OnboardingDtos.Candidature candidature, Kind kind, Integer actorId, String note) {
     String to = applicant(candidature);
@@ -174,6 +185,10 @@ public class OnboardingMailService {
           Votre candidature %s a évolué.
           Étape actuelle : %s."""
           .formatted(reference, step);
+      case DOC_REJECTED -> """
+          Votre candidature %s nécessite un complément documentaire.
+          Un document a été rejeté lors du contrôle. Vous pouvez le redéposer depuis votre fiche de suivi."""
+          .formatted(reference);
     };
     String noteBlock = cleanedNote == null
         ? ""
@@ -220,6 +235,7 @@ public class OnboardingMailService {
       case DRAFT -> "Candidature " + reference + " — enregistrement";
       case SUBMITTED -> "Candidature " + reference + " — accusé de réception";
       case PROGRESS -> "Candidature " + reference + " — mise à jour";
+      case DOC_REJECTED -> "Candidature " + reference + " — document à redéposer";
     };
   }
 
@@ -297,7 +313,8 @@ public class OnboardingMailService {
   private enum Kind {
     DRAFT("onboarding.mail.brouillon", "E-mail envoyé au demandeur — brouillon enregistré"),
     SUBMITTED("onboarding.mail.reception", "E-mail envoyé au demandeur — candidature reçue"),
-    PROGRESS("onboarding.mail.evolution", "E-mail envoyé au demandeur — évolution du dossier");
+    PROGRESS("onboarding.mail.evolution", "E-mail envoyé au demandeur — évolution du dossier"),
+    DOC_REJECTED("onboarding.mail.document_rejete", "E-mail envoyé au demandeur — document rejeté");
 
     final String code;
     final String label;

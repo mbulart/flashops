@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -111,5 +112,16 @@ public class OnboardingController {
         id, typeCode, userId,
         body == null ? null : body.decision(),
         body == null ? null : body.commentaire()));
+  }
+
+  @PutMapping("/candidatures/{id}/documents/{typeCode}/valeur")
+  public Map<String, OnboardingDtos.Candidature> saveDocumentValeur(
+      @PathVariable long id,
+      @PathVariable String typeCode,
+      @RequestBody(required = false) Map<String, String> body) {
+    int userId = AuthSupport.currentUserId();
+    permissions.require(userId, "onboarding.taches.agir");
+    String valeur = body == null ? null : body.get("valeur");
+    return Map.of("data", onboarding.saveDocumentValeur(id, typeCode, valeur));
   }
 }

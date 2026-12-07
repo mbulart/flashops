@@ -229,6 +229,15 @@ export class OnboardingService {
       .pipe(map((value) => this.unwrap(value)));
   }
 
+  saveDocumentValeur(id: number | string, typeCode: string, valeur: string) {
+    return this.http
+      .put<Envelope<Candidature>>(
+        `${this.onboardingUrl}/candidatures/${id}/documents/${encodeURIComponent(typeCode)}/valeur`,
+        { valeur }
+      )
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
   workflowStudio() {
     return this.http
       .get<Envelope<WorkflowStudio>>(`${this.workflowUrl}/studio`)

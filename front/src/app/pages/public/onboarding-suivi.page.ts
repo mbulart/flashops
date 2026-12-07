@@ -19,6 +19,8 @@ interface PreviewState {
   name: string;
   url: string;
   kind: 'image' | 'pdf';
+  mode: 'confirm' | 'view';
+  file?: File;
 }
 
 @Component({
@@ -164,7 +166,7 @@ interface PreviewState {
         <div class="file-dialog" (click)="$event.stopPropagation()">
           <header>
             <strong>{{ file.name }}</strong>
-            <button type="button" class="btn-close" aria-label="Fermer" (click)="closePreview()"></button>
+            <button type="button" class="btn-close" aria-label="Fermer" [disabled]="!!uploadingCode()" (click)="closePreview()"></button>
           </header>
           <div class="file-stage">
             @if (file.kind === 'image') {
@@ -174,7 +176,14 @@ interface PreviewState {
             }
           </div>
           <footer>
-            <button type="button" class="btn btn-primary btn-sm" (click)="closePreview()">Fermer</button>
+            @if (file.mode === 'confirm') {
+              <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!!uploadingCode()" (click)="closePreview()">Annuler</button>
+              <button type="button" class="btn btn-primary btn-sm" [disabled]="!!uploadingCode()" (click)="confirmUpload()">
+                {{ uploadingCode() === file.typeCode ? 'Envoi…' : 'Valider et déposer' }}
+              </button>
+            } @else {
+              <button type="button" class="btn btn-primary btn-sm" (click)="closePreview()">Fermer</button>
+            }
           </footer>
         </div>
       </div>
@@ -364,32 +373,45 @@ export class OnboardingSuiviPageComponent implements OnInit {
     return hit?.libelle || code;
   }
 
-  async pickDocument(doc: CandidatureDocument, event: Event): Promise<void> {
+  pickDocument(doc: CandidatureDocument, event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    const item = this.candidature();
-    if (!item?.id || !this.jeton) return;
+    if (!this.candidature()?.id || !this.jeton) return;
     if (file.size > MAX_FILE) {
       this.toast.error('Fichier trop volumineux (8 Mo max).');
       return;
     }
-    const okType =
-      file.type === 'application/pdf' ||
-      file.type.startsWith('image/');
+    const okType = file.type === 'application/pdf' || file.type.startsWith('image/');
     if (!okType) {
       this.toast.error('Format accepté : PDF ou image.');
       return;
     }
-    this.uploadingCode.set(doc.type_code);
+    const kind = file.type.startsWith('image/') ? 'image' : 'pdf';
+    this.closePreview();
+    this.preview.set({
+      typeCode: doc.type_code,
+      name: file.name || doc.type_libelle || doc.type_code,
+      url: URL.createObjectURL(file),
+      kind,
+      mode: 'confirm',
+      file,
+    });
+  }
+
+  async confirmUpload(): Promise<void> {
+    const staged = this.preview();
+    const item = this.candidature();
+    if (!staged?.file || staged.mode !== 'confirm' || !item?.id || !this.jeton) return;
+    this.uploadingCode.set(staged.typeCode);
     try {
       const uploaded = await firstValueFrom(
-        this.service.uploadDocument(item.id, doc.type_code, file, this.jeton)
+        this.service.uploadDocument(item.id, staged.typeCode, staged.file, this.jeton)
       );
       const next = structuredClone(item);
       next.documents = (next.documents || []).map((row) =>
-        row.type_code === doc.type_code
+        row.type_code === staged.typeCode
           ? {
               ...row,
               ...uploaded,
@@ -400,6 +422,7 @@ export class OnboardingSuiviPageComponent implements OnInit {
           : row
       );
       this.candidature.set(next);
+      this.closePreview(true);
       this.toast.success('Document déposé. Merci, nous le contrôlerons.');
     } catch {
       this.toast.error('Impossible de déposer ce document.');
@@ -422,13 +445,15 @@ export class OnboardingSuiviPageComponent implements OnInit {
         name: doc.nom_fichier || doc.type_libelle || doc.type_code,
         url: URL.createObjectURL(blob),
         kind,
+        mode: 'view',
       });
     } catch {
       this.toast.error('Impossible d’ouvrir le document.');
     }
   }
 
-  closePreview(): void {
+  closePreview(force = false): void {
+    if (this.uploadingCode() && !force) return;
     const current = this.preview();
     if (current?.url) URL.revokeObjectURL(current.url);
     this.preview.set(null);

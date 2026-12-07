@@ -478,6 +478,57 @@ public class OnboardingRepository {
     return "complement".equals(key) || "complément".equals(key);
   }
 
+  /**
+   * Saisie manuelle par l'instructeur des numéros lus sur le document (évite les erreurs
+   * de saisie côté requérant). RCCM / IDNAT / NIF → entreprise ; PIECE_RL → pièce du gérant.
+   */
+  public boolean saveDocumentValeur(long candidatureId, String typeCode, String valeur) {
+    String value = valeur == null ? "" : valeur.trim();
+    if (value.length() > 120) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "valeur trop longue");
+    }
+    String stored = value.isBlank() ? null : value;
+    return switch (typeCode) {
+      case "RCCM" -> jdbc.update(
+              "UPDATE onboarding.candidatures SET rccm=?, modifie_le=NOW() WHERE id=?",
+              stored, candidatureId)
+          > 0;
+      case "IDNAT" -> jdbc.update(
+              "UPDATE onboarding.candidatures SET idnat=?, modifie_le=NOW() WHERE id=?",
+              stored, candidatureId)
+          > 0;
+      case "NIF" -> jdbc.update(
+              "UPDATE onboarding.candidatures SET numero_impot=?, modifie_le=NOW() WHERE id=?",
+              stored, candidatureId)
+          > 0;
+      case "PIECE_RL" -> {
+        int n =
+            jdbc.update(
+                """
+                UPDATE onboarding.representants
+                SET numero_piece=?
+                WHERE candidature_id=? AND est_principal
+                """,
+                stored, candidatureId);
+        if (n == 0) {
+          n =
+              jdbc.update(
+                  """
+                  UPDATE onboarding.representants
+                  SET numero_piece=?
+                  WHERE id = (
+                    SELECT id FROM onboarding.representants
+                    WHERE candidature_id=? ORDER BY id LIMIT 1
+                  )
+                  """,
+                  stored, candidatureId);
+        }
+        yield n > 0;
+      }
+      default -> false;
+    };
+  }
+
   public void decideDocument(
       long candidatureId, String typeCode, String statut, String commentaire, int userId) {
     int updated = jdbc.update(
