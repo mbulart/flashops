@@ -137,7 +137,8 @@ public class OnboardingService {
   public OnboardingDtos.Document uploadDocument(
       long id, String queryToken, String headerToken, String typeCode, MultipartFile file) {
     String code = safeType(typeCode);
-    requireToken(id, token(queryToken, headerToken), true);
+    requireToken(id, token(queryToken, headerToken), false);
+    requireReplaceableDocument(id, code);
     if (file == null || file.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fichier manquant");
     }
@@ -172,7 +173,8 @@ public class OnboardingService {
   @Transactional
   public void deleteDocument(long id, String queryToken, String headerToken, String typeCode) {
     String code = safeType(typeCode);
-    requireToken(id, token(queryToken, headerToken), true);
+    requireToken(id, token(queryToken, headerToken), false);
+    requireReplaceableDocument(id, code);
     String path = onboarding.retirerFichier(id, code);
     storage.deleteQuietly(path);
   }
@@ -248,6 +250,14 @@ public class OnboardingService {
       throw new ResponseStatusException(
           draftOnly ? HttpStatus.CONFLICT : HttpStatus.FORBIDDEN,
           draftOnly ? "brouillon ou jeton invalide" : "jeton invalide");
+    }
+  }
+
+  /** Brouillon libre ; après envoi, seuls les docs rejetés / manquants (ou complément) restent modifiables. */
+  private void requireReplaceableDocument(long id, String typeCode) {
+    if (!onboarding.canReplaceDocument(id, typeCode)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "ce document ne peut plus être modifié");
     }
   }
 

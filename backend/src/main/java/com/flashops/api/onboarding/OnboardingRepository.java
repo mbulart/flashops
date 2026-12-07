@@ -428,6 +428,56 @@ public class OnboardingRepository {
         (rs, n) -> rs.getString(1), candidatureId);
   }
 
+  /**
+   * Le requérant peut (re)déposer un document si le dossier est encore en brouillon, si un
+   * complément est demandé, ou si le document est manquant / rejeté. Un document déjà conforme
+   * reste verrouillé.
+   */
+  public boolean canReplaceDocument(long candidatureId, String typeCode) {
+    String admin =
+        jdbc.query(
+                "SELECT statut_admin FROM onboarding.candidatures WHERE id=?",
+                (rs, n) -> rs.getString(1),
+                candidatureId)
+            .stream()
+            .findFirst()
+            .orElse(null);
+    if (admin == null) return false;
+    String key = admin.trim().toLowerCase(java.util.Locale.ROOT);
+    if ("brouillon".equals(key)) return true;
+    if ("rejetee".equals(key) || "acceptee".equals(key) || "approuvee".equals(key)) return false;
+
+    var row =
+        jdbc.query(
+                """
+                SELECT coalesce(d.statut, 'non_fourni'),
+                  (d.chemin_stockage IS NOT NULL AND d.chemin_stockage NOT LIKE 'pending/%')
+                FROM onboarding.types_document td
+                LEFT JOIN onboarding.documents d
+                  ON d.type_document_id = td.id AND d.candidature_id = ?
+                WHERE td.code = ? AND td.actif
+                """,
+                (rs, n) -> new Object[] {rs.getString(1), rs.getBoolean(2)},
+                candidatureId,
+                typeCode)
+            .stream()
+            .findFirst()
+            .orElse(null);
+    if (row == null) return false;
+    String statut = ((String) row[0]).trim().toLowerCase(java.util.Locale.ROOT);
+    boolean hasFile = (Boolean) row[1];
+    if ("conforme".equals(statut) || "valide".equals(statut) || "validé".equals(statut)) {
+      return false;
+    }
+    if ("non_conforme".equals(statut)
+        || "non_fourni".equals(statut)
+        || "a_fournir".equals(statut)
+        || !hasFile) {
+      return true;
+    }
+    return "complement".equals(key) || "complément".equals(key);
+  }
+
   public void decideDocument(
       long candidatureId, String typeCode, String statut, String commentaire, int userId) {
     int updated = jdbc.update(

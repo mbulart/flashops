@@ -107,24 +107,39 @@ export class OnboardingService {
       .pipe(map((value) => this.unwrap(value)));
   }
 
-  uploadDocument(id: number | string, typeCode: string, file: File, jeton: string, grant: string) {
+  uploadDocument(
+    id: number | string,
+    typeCode: string,
+    file: File,
+    jeton: string,
+    grant?: string | null
+  ) {
     const body = new FormData();
     body.append('file', file, file.name);
     const params = new HttpParams().set('jeton', jeton);
+    const headers: Record<string, string> = { 'X-Candidature-Jeton': jeton };
+    if (grant) headers['X-Onboarding-Grant'] = grant;
     return this.http
       .post<Envelope<CandidatureDocument>>(
         `${this.publicUrl}/candidatures/${id}/documents/${typeCode}`,
         body,
-        { params, headers: { 'X-Candidature-Jeton': jeton, 'X-Onboarding-Grant': grant } }
+        { params, headers }
       )
       .pipe(map((value) => this.unwrap(value)));
   }
 
-  deleteDocument(id: number | string, typeCode: string, jeton: string, grant: string) {
+  deleteDocument(
+    id: number | string,
+    typeCode: string,
+    jeton: string,
+    grant?: string | null
+  ) {
     const params = new HttpParams().set('jeton', jeton);
+    const headers: Record<string, string> = { 'X-Candidature-Jeton': jeton };
+    if (grant) headers['X-Onboarding-Grant'] = grant;
     return this.http.delete<{ ok?: boolean }>(
       `${this.publicUrl}/candidatures/${id}/documents/${typeCode}`,
-      { params, headers: { 'X-Candidature-Jeton': jeton, 'X-Onboarding-Grant': grant } }
+      { params, headers }
     );
   }
 

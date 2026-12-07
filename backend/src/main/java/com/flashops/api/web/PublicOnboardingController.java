@@ -156,7 +156,11 @@ public class PublicOnboardingController {
       @RequestHeader(value = "X-Candidature-Jeton", required = false) String headerToken,
       @RequestHeader(value = "X-Onboarding-Grant", required = false) String grant,
       @RequestPart("file") MultipartFile file) {
-    captcha.authorize(grant, id);
+    // Grant captcha obligatoire à la création / brouillon ; le suivi (jeton) suffit pour un
+    // redépôt de document rejeté ou manquant.
+    if (grant != null && !grant.isBlank()) {
+      captcha.authorize(grant, id);
+    }
     return Map.of("data", onboarding.uploadDocument(id, jeton, headerToken, typeCode, file));
   }
 
@@ -167,7 +171,9 @@ public class PublicOnboardingController {
       @RequestParam(required = false) String jeton,
       @RequestHeader(value = "X-Candidature-Jeton", required = false) String headerToken,
       @RequestHeader(value = "X-Onboarding-Grant", required = false) String grant) {
-    captcha.authorize(grant, id);
+    if (grant != null && !grant.isBlank()) {
+      captcha.authorize(grant, id);
+    }
     onboarding.deleteDocument(id, jeton, headerToken, typeCode);
     return Map.of("ok", true);
   }
