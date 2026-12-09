@@ -1042,6 +1042,7 @@ export class AgencesPageComponent implements OnInit {
                 key: 'statut_activite',
                 badgeColors: { ...this.statutActiviteBadgeColors },
               },
+              { label: 'groupe_sag', key: 'groupe_sag' },
               { label: 'agence_mere_id', key: 'parentAgenceId' },
               { label: 'agence_mere_code', key: 'mere_code' },
               { label: 'agence_mere_nom', key: 'mere_nom' },
