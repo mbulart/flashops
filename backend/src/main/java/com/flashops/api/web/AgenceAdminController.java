@@ -139,6 +139,12 @@ public class AgenceAdminController {
     return Map.of("data", agences.categories());
   }
 
+  @GetMapping("/groupes-sag")
+  public Map<String, List<AgenceAdminDtos.GroupeSagOption>> groupesSag() {
+    permissions.require(AuthSupport.currentUserId(), "agences.lire");
+    return Map.of("data", agences.groupesSag());
+  }
+
   @GetMapping("/{agenceId}")
   public Map<String, AgenceAdminDtos.AgenceAdminRow> get(@PathVariable int agenceId) {
     int userId = AuthSupport.currentUserId();

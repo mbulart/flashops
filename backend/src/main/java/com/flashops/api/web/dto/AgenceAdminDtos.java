@@ -61,5 +61,8 @@ public final class AgenceAdminDtos {
       Integer regionId,
       Integer zoneId,
       Integer parentAgenceId,
+      @JsonProperty("groupe_sag_id") Integer groupeSagId,
       @JsonProperty("responsable_zone_id") Integer responsableZoneId) {}
+
+  public record GroupeSagOption(int id, String code, String libelle) {}
 }

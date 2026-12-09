@@ -6,6 +6,7 @@ import {
   AgenceAdminFilters,
   AgenceAdminInput,
   AgenceAdminPage,
+  GroupeSagOption,
 } from '../models/agences.models';
 import { RuntimeConfigService } from './runtime-config.service';
 
@@ -34,6 +35,12 @@ export class AgencesService {
   categories() {
     return this.http
       .get<{ data: string[] }>(`${this.baseUrl}/categories`)
+      .pipe(map((r) => r.data ?? []));
+  }
+
+  groupesSag() {
+    return this.http
+      .get<{ data: GroupeSagOption[] }>(`${this.baseUrl}/groupes-sag`)
       .pipe(map((r) => r.data ?? []));
   }
 

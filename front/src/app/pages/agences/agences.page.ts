@@ -8,6 +8,7 @@ import {
   AgenceAdminFilters,
   AgenceAdminInput,
   DEFAULT_AGENCE_CATEGORIES,
+  GroupeSagOption,
 } from '../../core/models/agences.models';
 import {
   PilotageAgenceRank,
@@ -452,6 +453,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       [zones]="editorZones()"
       [categories]="categories()"
       [responsables]="responsables()"
+      [groupesSag]="groupesSag()"
       (cancel)="closeEditor()"
       (save)="saveAgency($event)"
       (regionChange)="loadZones($event != null ? [$event] : [])"
@@ -727,6 +729,7 @@ export class AgencesPageComponent implements OnInit {
   readonly zones = signal<PilotageReseauRef[]>([]);
   readonly categories = signal<string[]>([]);
   readonly responsables = signal<ResponsableZoneRef[]>([]);
+  readonly groupesSag = signal<GroupeSagOption[]>([]);
 
   readonly editorOpen = signal(false);
   readonly editingId = signal<number | null>(null);
@@ -776,6 +779,10 @@ export class AgencesPageComponent implements OnInit {
     this.zonesApi.listResponsables().subscribe({
       next: (rows) => this.responsables.set((rows ?? []).filter((r) => r.actif !== false)),
       error: () => this.responsables.set([]),
+    });
+    this.agencesApi.groupesSag().subscribe({
+      next: (rows) => this.groupesSag.set(rows ?? []),
+      error: () => this.groupesSag.set([]),
     });
     this.loadZones([]);
   }

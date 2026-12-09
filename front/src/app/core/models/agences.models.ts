@@ -54,7 +54,14 @@ export interface AgenceAdminInput {
   regionId?: number | null;
   zoneId?: number | null;
   parentAgenceId?: number | null;
+  groupe_sag_id?: number | null;
   responsable_zone_id?: number | null;
+}
+
+export interface GroupeSagOption {
+  id: number;
+  code: string;
+  libelle: string;
 }
 
 export interface AgenceAdminFilters {

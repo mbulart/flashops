@@ -182,8 +182,8 @@ public class AgenceAdminRepository {
               code_agence, nom, nom_commercial, categorie, pos_id, fp_agent,
               ville, commune, province, pays, adresse,
               latitude, longitude, region_id, zone_id, parent_agence_id,
-              responsable_zone_id, responsable_zone_nom
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+              groupe_sag_id, responsable_zone_id, responsable_zone_nom
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             RETURNING agence_id
             """,
             Integer.class,
@@ -203,6 +203,7 @@ public class AgenceAdminRepository {
             body.regionId(),
             body.zoneId(),
             body.parentAgenceId(),
+            positiveOrNull(body.groupeSagId()),
             rzId,
             resolveResponsableZoneNom(rzId));
     return id == null ? 0 : id;
@@ -230,6 +231,7 @@ public class AgenceAdminRepository {
               region_id = ?,
               zone_id = ?,
               parent_agence_id = ?,
+              groupe_sag_id = ?,
               responsable_zone_id = ?,
               responsable_zone_nom = ?
             WHERE agence_id = ? AND agence_id <> 0
@@ -250,10 +252,44 @@ public class AgenceAdminRepository {
             body.regionId(),
             body.zoneId(),
             body.parentAgenceId(),
+            positiveOrNull(body.groupeSagId()),
             rzId,
             resolveResponsableZoneNom(rzId),
             agenceId);
     return n > 0;
+  }
+
+  public boolean groupeSagExists(int groupeSagId) {
+    if (groupeSagId <= 0) return false;
+    Integer n =
+        jdbc.query(
+                "SELECT 1 FROM pilotage.dim_groupe_sag WHERE groupe_sag_id = ? AND groupe_sag_id <> 0 LIMIT 1",
+                (rs, i) -> 1,
+                groupeSagId)
+            .stream()
+            .findFirst()
+            .orElse(null);
+    return n != null;
+  }
+
+  public List<com.flashops.api.web.dto.AgenceAdminDtos.GroupeSagOption> listGroupesSag() {
+    return jdbc.query(
+        """
+        SELECT groupe_sag_id,
+               coalesce(nullif(btrim(code), ''), '') AS code,
+               coalesce(
+                 nullif(nullif(btrim(libelle), ''), 'Non renseigné'),
+                 nullif(btrim(code), ''),
+                 ''
+               ) AS libelle
+        FROM pilotage.dim_groupe_sag
+        WHERE groupe_sag_id <> 0
+          AND coalesce(nullif(nullif(btrim(libelle), ''), 'Non renseigné'), nullif(btrim(code), ''), '') <> ''
+        ORDER BY libelle NULLS LAST, code NULLS LAST, groupe_sag_id
+        """,
+        (rs, i) ->
+            new com.flashops.api.web.dto.AgenceAdminDtos.GroupeSagOption(
+                rs.getInt("groupe_sag_id"), rs.getString("code"), rs.getString("libelle")));
   }
 
   public boolean responsableZoneExists(int responsableZoneId) {
