@@ -117,70 +117,72 @@ SELECT
   'Devenir distributeur',
   'Formulaire public de candidature distributeur / SAG.',
   TRUE,
-  $json${
-    "version": 1,
-    "steps": [
-      {
-        "key": "identification",
-        "label": "Identification",
-        "fields": [
-          {"key": "email", "type": "email", "label": "E-mail", "required": true, "className": "col-md-6"},
-          {"key": "telephone", "type": "tel", "label": "Téléphone", "required": true, "className": "col-md-6"}
-        ]
-      },
-      {
-        "key": "gerant",
-        "label": "Gérant",
-        "fields": [
-          {"key": "representant.prenom", "type": "input", "label": "Prénom", "required": true, "className": "col-md-6"},
-          {"key": "representant.nom", "type": "input", "label": "Nom", "required": true, "className": "col-md-6"},
-          {"key": "representant.fonction", "type": "input", "label": "Fonction", "required": false, "className": "col-md-6"},
-          {"key": "representant.telephone", "type": "tel", "label": "Téléphone du gérant", "required": true, "className": "col-md-6"},
-          {"key": "representant.email", "type": "email", "label": "E-mail du gérant", "required": true, "className": "col-md-6"},
-          {"key": "representant.piece_identite", "type": "input", "label": "N° pièce d'identité", "required": false, "className": "col-md-6"}
-        ]
-      },
-      {
-        "key": "entreprise",
-        "label": "Entreprise",
-        "fields": [
-          {"key": "entreprise.raison_sociale", "type": "input", "label": "Raison sociale", "required": true, "className": "col-md-6"},
-          {"key": "entreprise.nom_commercial", "type": "input", "label": "Nom commercial", "required": false, "className": "col-md-6"},
-          {"key": "entreprise.forme_juridique", "type": "select", "label": "Forme juridique", "required": true, "className": "col-md-6", "optionsSource": "formes_juridiques"},
-          {"key": "entreprise.adresse", "type": "textarea", "label": "Adresse du siège", "required": true, "className": "col-12"},
-          {"key": "entreprise.geo", "type": "geo-cascade", "label": "Localisation", "required": true, "className": "col-12", "props": {"target": "entreprise"}}
-        ]
-      },
-      {
-        "key": "services",
-        "label": "Services",
-        "fields": [
-          {"key": "services", "type": "services-choice", "label": "Services demandés", "required": true, "className": "col-12"}
-        ]
-      },
-      {
-        "key": "points",
-        "label": "Points de vente",
-        "fields": [
-          {"key": "points_vente", "type": "outlets-array", "label": "Points de vente", "required": true, "className": "col-12"}
-        ]
-      },
-      {
-        "key": "documents",
-        "label": "Documents",
-        "fields": [
-          {"key": "documents", "type": "documents-upload", "label": "Pièces à fournir", "required": true, "className": "col-12"}
-        ]
-      },
-      {
-        "key": "recap",
-        "label": "Récapitulatif",
-        "fields": [
-          {"key": "recap", "type": "recap", "label": "Vérifiez vos informations", "required": false, "className": "col-12"}
-        ]
-      }
-    ]
-  }$json$::jsonb
+  $formschema$
+{
+  "version": 1,
+  "steps": [
+    {
+      "key": "identification",
+      "label": "Identification",
+      "fields": [
+        {"key": "email", "type": "email", "label": "E-mail", "required": true, "className": "col-md-6"},
+        {"key": "telephone", "type": "tel", "label": "Telephone", "required": true, "className": "col-md-6"}
+      ]
+    },
+    {
+      "key": "gerant",
+      "label": "Gerant",
+      "fields": [
+        {"key": "representant.prenom", "type": "input", "label": "Prenom", "required": true, "className": "col-md-6"},
+        {"key": "representant.nom", "type": "input", "label": "Nom", "required": true, "className": "col-md-6"},
+        {"key": "representant.fonction", "type": "input", "label": "Fonction", "required": false, "className": "col-md-6"},
+        {"key": "representant.telephone", "type": "tel", "label": "Telephone du gerant", "required": true, "className": "col-md-6"},
+        {"key": "representant.email", "type": "email", "label": "E-mail du gerant", "required": true, "className": "col-md-6"},
+        {"key": "representant.piece_identite", "type": "input", "label": "Numero piece identite", "required": false, "className": "col-md-6"}
+      ]
+    },
+    {
+      "key": "entreprise",
+      "label": "Entreprise",
+      "fields": [
+        {"key": "entreprise.raison_sociale", "type": "input", "label": "Raison sociale", "required": true, "className": "col-md-6"},
+        {"key": "entreprise.nom_commercial", "type": "input", "label": "Nom commercial", "required": false, "className": "col-md-6"},
+        {"key": "entreprise.forme_juridique", "type": "select", "label": "Forme juridique", "required": true, "className": "col-md-6", "optionsSource": "formes_juridiques"},
+        {"key": "entreprise.adresse", "type": "textarea", "label": "Adresse du siege", "required": true, "className": "col-12"},
+        {"key": "entreprise.geo", "type": "geo-cascade", "label": "Localisation", "required": true, "className": "col-12", "props": {"target": "entreprise"}}
+      ]
+    },
+    {
+      "key": "services",
+      "label": "Services",
+      "fields": [
+        {"key": "services", "type": "services-choice", "label": "Services demandes", "required": true, "className": "col-12"}
+      ]
+    },
+    {
+      "key": "points",
+      "label": "Points de vente",
+      "fields": [
+        {"key": "points_vente", "type": "outlets-array", "label": "Points de vente", "required": true, "className": "col-12"}
+      ]
+    },
+    {
+      "key": "documents",
+      "label": "Documents",
+      "fields": [
+        {"key": "documents", "type": "documents-upload", "label": "Pieces a fournir", "required": true, "className": "col-12"}
+      ]
+    },
+    {
+      "key": "recap",
+      "label": "Recapitulatif",
+      "fields": [
+        {"key": "recap", "type": "recap", "label": "Verifiez vos informations", "required": false, "className": "col-12"}
+      ]
+    }
+  ]
+}
+$formschema$::jsonb
 WHERE NOT EXISTS (SELECT 1 FROM onboarding.formulaires WHERE code = 'DEVENIR_DISTRIBUTEUR');
 
 UPDATE onboarding.reglages r
