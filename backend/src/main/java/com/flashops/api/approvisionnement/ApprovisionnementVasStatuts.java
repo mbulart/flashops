@@ -84,4 +84,12 @@ public final class ApprovisionnementVasStatuts {
     String s = normalize(statut);
     return EN_ATTENTE_PAIEMENT.equals(s) || PARTIELLEMENT_PAYEE.equals(s);
   }
+
+  /** Suppression d'une ligne produit tant que le statut n'a pas dépassé En attente paiement. */
+  public static boolean canDeleteLigneProduit(String statut) {
+    String s = normalize(statut);
+    return EN_ATTENTE_VALIDATION.equals(s)
+        || VALIDEE.equals(s)
+        || EN_ATTENTE_PAIEMENT.equals(s);
+  }
 }

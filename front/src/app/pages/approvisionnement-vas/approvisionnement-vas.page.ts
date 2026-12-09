@@ -443,7 +443,7 @@ interface SoldeSeuilRow {
                       <th class="text-end">Montant validé</th>
                       <th class="text-end">Montant payé</th>
                       <th style="min-width: 12rem">Situation de la recharge</th>
-                      @if (canEditContent()) {
+                      @if (canEditContent() || canDeleteLigneProduit()) {
                         <th></th>
                       }
                     </tr>
@@ -544,11 +544,22 @@ interface SoldeSeuilRow {
                             placeholder="Situation de la recharge"
                           ></textarea>
                         </td>
-                        @if (canEditContent()) {
+                        @if (canEditContent() || canDeleteLigneProduit()) {
                           <td class="text-end">
-                            <button type="button" class="btn btn-outline-danger btn-sm" (click)="removeLine(i)" title="Retirer">
-                              <i class="bi bi-trash"></i>
-                            </button>
+                            @if (canEditContent()) {
+                              <button type="button" class="btn btn-outline-danger btn-sm" (click)="removeLine(i)" title="Retirer">
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            } @else if (line.id && canDeleteLigneProduit()) {
+                              <button
+                                type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                (click)="supprimerLigneProduit(line.id)"
+                                title="Supprimer la ligne"
+                              >
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            }
                           </td>
                         }
                       </tr>
@@ -1182,6 +1193,20 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
     );
   }
 
+  /** Super admin ou gestionnaire VAS : supprimer une ligne produit avant dépassement En attente paiement. */
+  canDeleteLigneProduit(): boolean {
+    const roleOk =
+      this.isSuperAdmin() ||
+      this.auth.can('approvisionnement.vas.payer') ||
+      this.auth.can('approvisionnement.vas.ecrire');
+    return (
+      roleOk &&
+      (this.statut === 'en_attente_validation' ||
+        this.statut === 'validee' ||
+        this.statut === 'en_attente_paiement')
+    );
+  }
+
   canExport(): boolean {
     return this.auth.can('approvisionnement.vas.exporter') || this.auth.can('approvisionnement.vas.lire');
   }
@@ -1507,6 +1532,22 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
       await firstValueFrom(this.api.deletePaiement(paiementId));
       this.toast.success('Ligne de paiement supprimée');
       await this.loadDemande(this.demandeId()!);
+    } catch {
+      this.toast.error('Suppression impossible');
+    }
+  }
+
+  async supprimerLigneProduit(ligneId: number): Promise<void> {
+    if (!this.canDeleteLigneProduit()) return;
+    if (this.lignes().filter((l) => l.id).length <= 1) {
+      this.toast.error('Impossible de supprimer la dernière ligne');
+      return;
+    }
+    if (!window.confirm('Supprimer cette ligne produit ?')) return;
+    try {
+      const d = await firstValueFrom(this.api.deleteLigneProduit(ligneId));
+      this.toast.success('Ligne produit supprimée');
+      await this.loadDemande(d.id);
     } catch {
       this.toast.error('Suppression impossible');
     }

@@ -213,6 +213,13 @@ public class ApprovisionnementVasController {
     return Map.of("ok", true);
   }
 
+  @DeleteMapping("/lignes/{ligneId}")
+  public Map<String, DemandeView> deleteLigneProduit(@PathVariable long ligneId) {
+    int userId = AuthSupport.currentUserId();
+    requireAny(userId, "approvisionnement.vas.payer", "approvisionnement.vas.ecrire");
+    return Map.of("data", service.deleteLigneProduit(ligneId, userId));
+  }
+
   @PutMapping("/{id}/situation-recharge")
   public Map<String, DemandeView> updateSituation(
       @PathVariable long id, @RequestBody SituationRechargeInput body) {

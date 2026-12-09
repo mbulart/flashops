@@ -2,6 +2,7 @@ package com.flashops.api.approvisionnement;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,5 +89,13 @@ class ApprovisionnementVasStatutsTest {
             ApprovisionnementVasStatuts.assertTransition(
                 ApprovisionnementVasStatuts.PAYEE,
                 ApprovisionnementVasStatuts.EN_ATTENTE_PAIEMENT));
+  }
+
+  @Test
+  void suppression_ligne_produit_avant_depassement_attente_paiement() {
+    assertTrue(ApprovisionnementVasStatuts.canDeleteLigneProduit("en_attente_paiement"));
+    assertTrue(ApprovisionnementVasStatuts.canDeleteLigneProduit("validee"));
+    assertFalse(ApprovisionnementVasStatuts.canDeleteLigneProduit("partiellement_payee"));
+    assertFalse(ApprovisionnementVasStatuts.canDeleteLigneProduit("payee"));
   }
 }

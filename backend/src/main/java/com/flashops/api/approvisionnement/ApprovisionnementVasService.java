@@ -328,6 +328,33 @@ public class ApprovisionnementVasService {
   }
 
   @Transactional
+  public DemandeView deleteLigneProduit(long ligneId, int actorId) {
+    LigneRow ligne =
+        repo.findLigne(ligneId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ligne introuvable"));
+    DemandeHeaderRow demande =
+        repo.findDemande(ligne.demandeId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "demande introuvable"));
+    if (!ApprovisionnementVasStatuts.canDeleteLigneProduit(demande.statut())) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "suppression de ligne interdite après le statut En attente paiement");
+    }
+    if (repo.countLignes(demande.id()) <= 1) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "impossible de supprimer la dernière ligne de la demande");
+    }
+    Instant now = Instant.now();
+    repo.deleteLigne(ligneId);
+    String statut = ApprovisionnementVasStatuts.normalize(demande.statut());
+    if (ApprovisionnementVasStatuts.EN_ATTENTE_PAIEMENT.equals(statut)
+        || ApprovisionnementVasStatuts.PARTIELLEMENT_PAYEE.equals(statut)) {
+      refreshStatutPaiement(demande.id(), actorId, now);
+    }
+    return get(demande.id());
+  }
+
+  @Transactional
   public void deletePaiement(long paiementId, int actorId) {
     PaiementRow paiement =
         repo.findPaiement(paiementId)

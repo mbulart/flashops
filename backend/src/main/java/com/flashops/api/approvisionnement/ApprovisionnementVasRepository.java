@@ -427,6 +427,22 @@ public class ApprovisionnementVasRepository {
     jdbc.update("DELETE FROM lignes_demande_approvisionnement_vas WHERE demande_id = ?", demandeId);
   }
 
+  public void deleteLigne(long ligneId) {
+    jdbc.update("DELETE FROM lignes_demande_approvisionnement_vas WHERE id = ?", ligneId);
+  }
+
+  public int countLignes(long demandeId) {
+    Integer n =
+        jdbc.query(
+                "SELECT count(*)::int AS c FROM lignes_demande_approvisionnement_vas WHERE demande_id = ?",
+                (rs, i) -> rs.getInt("c"),
+                demandeId)
+            .stream()
+            .findFirst()
+            .orElse(0);
+    return n == null ? 0 : n;
+  }
+
   public long insertLigne(long demandeId, LigneInsert row) {
     var keys = new GeneratedKeyHolder();
     jdbc.update(
