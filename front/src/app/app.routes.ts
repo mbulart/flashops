@@ -55,6 +55,12 @@ export const routes: Routes = [
         canActivate: [permissionAnyGuard('transactions.lire', 'dashboard.voir')],
       },
       {
+        path: 'bonus-sag',
+        loadComponent: () =>
+          import('./pages/bonus-sag/bonus-sag.page').then((m) => m.BonusSagPageComponent),
+        canActivate: [permissionAnyGuard('dashboard.voir', 'agences.lire')],
+      },
+      {
         path: 'approvisionnement-vas',
         redirectTo: 'approvisionnement-vas/momo',
         pathMatch: 'full',
