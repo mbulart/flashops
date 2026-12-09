@@ -22,6 +22,8 @@ export interface AgenceAdmin {
   parentAgenceId: number | null;
   mere_code: string;
   mere_nom: string;
+  groupe_sag_id?: number | null;
+  groupe_sag?: string | null;
   premiere_transaction: string | null;
   derniere_transaction: string | null;
   /** Nouveau | Actif | Inactif */

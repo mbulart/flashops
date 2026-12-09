@@ -80,6 +80,15 @@ public class AgenceAdminRepository {
              d.parent_agence_id,
              coalesce(nullif(btrim(mere.code_agence), ''), '') AS mere_code,
              coalesce(nullif(btrim(mere.nom), ''), '') AS mere_nom,
+             CASE
+               WHEN d.groupe_sag_id IS NULL OR d.groupe_sag_id = 0 THEN NULL
+               ELSE d.groupe_sag_id
+             END AS groupe_sag_id,
+             coalesce(
+               nullif(nullif(btrim(gs.libelle), ''), 'Non renseigné'),
+               nullif(nullif(btrim(gs.code), ''), 'Non renseigné'),
+               ''
+             ) AS groupe_sag,
              to_char(last_tx.premiere_tx, 'YYYY-MM-DD') AS premiere_transaction,
              to_char(last_tx.derniere_tx, 'YYYY-MM-DD') AS derniere_transaction,
              """
@@ -100,6 +109,10 @@ public class AgenceAdminRepository {
       LEFT JOIN public.responsables_zone AS rz ON rz.id = az.responsable_zone_id
       LEFT JOIN public.responsables_zone AS rz_direct ON rz_direct.id = d.responsable_zone_id
       LEFT JOIN pilotage.dim_agence AS mere ON mere.agence_id = d.parent_agence_id
+      LEFT JOIN pilotage.dim_groupe_sag AS gs
+        ON gs.groupe_sag_id = d.groupe_sag_id
+       AND d.groupe_sag_id IS NOT NULL
+       AND d.groupe_sag_id <> 0
       """
           + ACTIVITY_JOIN;
 
@@ -546,6 +559,8 @@ public class AgenceAdminRepository {
         (Integer) rs.getObject("parent_agence_id"),
         rs.getString("mere_code"),
         rs.getString("mere_nom"),
+        (Integer) rs.getObject("groupe_sag_id"),
+        rs.getString("groupe_sag"),
         rs.getString("premiere_transaction"),
         rs.getString("derniere_transaction"),
         rs.getString("statut_activite"));

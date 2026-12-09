@@ -392,7 +392,12 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     }
                   </td>
                   <td>
-                    @if (row.parentAgenceId) {
+                    @if (row.groupe_sag) {
+                      <div class="agences-cell-primary">{{ row.groupe_sag }}</div>
+                      @if (row.parentAgenceId && (row.mere_nom || row.mere_code)) {
+                        <div class="agences-cell-muted">{{ row.mere_nom || row.mere_code }}</div>
+                      }
+                    } @else if (row.parentAgenceId) {
                       <div class="agences-cell-primary">{{ row.mere_nom || row.mere_code || row.parentAgenceId }}</div>
                       @if (row.mere_code) {
                         <div class="agences-cell-muted font-monospace">{{ row.mere_code }}</div>
