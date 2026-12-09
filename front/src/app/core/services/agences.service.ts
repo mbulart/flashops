@@ -70,6 +70,7 @@ export class AgencesService {
     }
     set('activity_days', filters.activity_days);
     set('inactive_since_days', filters.inactive_since_days);
+    set('activity_month', filters.activity_month);
     set('premiere_tx_year', filters.premiere_tx_year);
     for (const s of filters.statut_activite ?? []) {
       if (s) params = params.append('statut_activite', s);

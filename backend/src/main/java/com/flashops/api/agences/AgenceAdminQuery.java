@@ -20,6 +20,11 @@ public record AgenceAdminQuery(
      * Saisie libre N → fenêtre [N, N+1) (ex. 1 = TX hier, exclut les vieux inactifs).
      */
     Integer inactiveSinceDays,
+    /**
+     * Mois civil d'activité (format YYYY-MM). Agences ayant au moins une transaction
+     * dans ce mois. null / blank = pas de filtre.
+     */
+    String activityMonth,
     /** Année civile de la 1ʳᵉ transaction (ex. 2024). null = pas de filtre. */
     Integer premiereTxYear,
     /** Nouveau | Actif | Inactif — vide = pas de filtre. */

@@ -70,6 +70,8 @@ export interface AgenceAdminFilters {
    * Dernière transaction dans l'année en cours, entre N et N+10 jours.
    */
   inactive_since_days?: number | null;
+  /** Mois civil d'activité (YYYY-MM) : au moins une transaction dans le mois. */
+  activity_month?: string | null;
   /** Année civile de la 1ʳᵉ transaction. */
   premiere_tx_year?: number | null;
   /** Nouveau | Actif | Inactif */

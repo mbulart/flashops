@@ -393,6 +393,22 @@ public class AgenceAdminRepository {
       args.add(q.inactiveSinceDays());
       args.add(q.inactiveSinceDays());
     }
+    String activityMonth = normalizeActivityMonth(q.activityMonth());
+    if (activityMonth != null) {
+      // Au moins une journée d'opération dans le mois civil sélectionné.
+      where.append(
+          """
+           AND EXISTS (
+             SELECT 1
+             FROM pilotage.agg_operation_agence_jour a
+             WHERE a.agence_id = d.agence_id
+               AND a.jour >= ?::date
+               AND a.jour < (?::date + INTERVAL '1 month')
+           )
+          """);
+      args.add(activityMonth + "-01");
+      args.add(activityMonth + "-01");
+    }
     if (q.premiereTxYear() != null && q.premiereTxYear() >= 1990 && q.premiereTxYear() <= 2100) {
       where.append(
           """
@@ -543,6 +559,16 @@ public class AgenceAdminRepository {
     if (v == null) return null;
     String t = v.trim();
     return t.isEmpty() ? null : t;
+  }
+
+  /** Accepte YYYY-MM ; sinon null. */
+  private static String normalizeActivityMonth(String raw) {
+    if (!notBlank(raw)) return null;
+    String v = raw.trim();
+    if (!v.matches("\\d{4}-(0[1-9]|1[0-2])")) return null;
+    int year = Integer.parseInt(v.substring(0, 4));
+    if (year < 1990 || year > 2100) return null;
+    return v;
   }
 
   private static Integer positiveOrNull(Integer v) {

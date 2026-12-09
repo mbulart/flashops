@@ -123,6 +123,17 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
               <option [ngValue]="90">90 derniers jours</option>
             </select>
           </div>
+          <div class="filter-field">
+            <label class="form-label" for="ag-activity-month">Active en</label>
+            <input
+              id="ag-activity-month"
+              type="month"
+              class="form-control form-control-sm"
+              [(ngModel)]="draftActivityMonth"
+              (ngModelChange)="onActivityMonthChange()"
+              title="Agences ayant au moins une transaction durant ce mois"
+            />
+          </div>
           <div class="filter-field filter-field--inactive">
             <label class="form-label" for="ag-inactive">Sans activité depuis</label>
             <div class="agences-inactive-custom input-group input-group-sm">
@@ -678,6 +689,8 @@ export class AgencesPageComponent implements OnInit {
 
   draftActivityDays: number | null = null;
   draftInactiveCustomDays: number | null = null;
+  /** YYYY-MM pour input type=month */
+  draftActivityMonth = '';
   draftPremiereTxYear: number | null = null;
   draftStatutIds: number[] = [];
   draftSansCoords = false;
@@ -792,6 +805,14 @@ export class AgencesPageComponent implements OnInit {
   onActivityDaysChange(): void {
     if (this.draftActivityDays != null) {
       this.draftInactiveCustomDays = null;
+      this.draftActivityMonth = '';
+    }
+  }
+
+  onActivityMonthChange(): void {
+    if (this.normalizeActivityMonth(this.draftActivityMonth)) {
+      this.draftActivityDays = null;
+      this.draftInactiveCustomDays = null;
     }
   }
 
@@ -800,12 +821,14 @@ export class AgencesPageComponent implements OnInit {
     this.draftInactiveCustomDays = n;
     if (n != null) {
       this.draftActivityDays = null;
+      this.draftActivityMonth = '';
     }
   }
 
   resetFilters(): void {
     this.draftActivityDays = null;
     this.draftInactiveCustomDays = null;
+    this.draftActivityMonth = '';
     this.draftPremiereTxYear = null;
     this.draftStatutIds = [];
     this.draftSansCoords = false;
@@ -1193,6 +1216,7 @@ export class AgencesPageComponent implements OnInit {
       categories: categories.length ? categories : undefined,
       activity_days: this.draftActivityDays,
       inactive_since_days: this.resolveInactiveSinceDays(),
+      activity_month: this.normalizeActivityMonth(this.draftActivityMonth),
       premiere_tx_year: this.draftPremiereTxYear,
       statut_activite: statut_activite.length ? statut_activite : undefined,
       sans_coords: this.draftSansCoords || undefined,
@@ -1210,6 +1234,14 @@ export class AgencesPageComponent implements OnInit {
     const n = Math.floor(Number(value));
     if (!Number.isFinite(n) || n < 1) return null;
     return n;
+  }
+
+  private normalizeActivityMonth(value: string | null | undefined): string | null {
+    const v = (value ?? '').trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return null;
+    const year = Number(v.slice(0, 4));
+    if (!Number.isFinite(year) || year < 1990 || year > 2100) return null;
+    return v;
   }
 
   private selectedCategories(): string[] {
@@ -1232,6 +1264,7 @@ export class AgencesPageComponent implements OnInit {
     this.draftZoneId = this.positiveInt(q.get('zone_id'));
     this.draftActivityDays = this.positiveInt(q.get('activity_days'));
     this.draftInactiveCustomDays = this.positiveInt(q.get('inactive_since_days'));
+    this.draftActivityMonth = this.normalizeActivityMonth(q.get('activity_month')) ?? '';
     this.draftPremiereTxYear = this.positiveInt(q.get('premiere_tx_year'));
     this.draftSansCoords = q.get('sans_coords') === '1';
     const statuts = this.pipeList(q.get('statut_activite'));
@@ -1260,6 +1293,7 @@ export class AgencesPageComponent implements OnInit {
       'categories',
       'activity_days',
       'inactive_since_days',
+      'activity_month',
       'premiere_tx_year',
       'statut_activite',
       'sans_coords',
@@ -1278,6 +1312,7 @@ export class AgencesPageComponent implements OnInit {
       'commune',
       'activity_days',
       'inactive_since_days',
+      'activity_month',
       'premiere_tx_year',
       'statut_activite',
       'sans_coords',
@@ -1301,6 +1336,7 @@ export class AgencesPageComponent implements OnInit {
         inactive_since_days: filters.inactive_since_days
           ? String(filters.inactive_since_days)
           : null,
+        activity_month: filters.activity_month || null,
         premiere_tx_year: filters.premiere_tx_year ? String(filters.premiere_tx_year) : null,
         statut_activite: filters.statut_activite?.length
           ? filters.statut_activite.join('|')
