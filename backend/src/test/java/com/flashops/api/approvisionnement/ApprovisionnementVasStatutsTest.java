@@ -72,4 +72,21 @@ class ApprovisionnementVasStatutsTest {
     assertTrue(ApprovisionnementVasStatuts.isEditable("brouillon"));
     assertTrue(ApprovisionnementVasStatuts.isPayable("en_attente_paiement"));
   }
+
+  @Test
+  void suppression_paiement_autorisee_avant_payee() {
+    assertTrue(ApprovisionnementVasStatuts.canDeletePaiement("en_attente_paiement"));
+    assertTrue(ApprovisionnementVasStatuts.canDeletePaiement("partiellement_payee"));
+    assertDoesNotThrow(
+        () ->
+            ApprovisionnementVasStatuts.assertTransition(
+                ApprovisionnementVasStatuts.PARTIELLEMENT_PAYEE,
+                ApprovisionnementVasStatuts.EN_ATTENTE_PAIEMENT));
+    assertThrows(
+        ResponseStatusException.class,
+        () ->
+            ApprovisionnementVasStatuts.assertTransition(
+                ApprovisionnementVasStatuts.PAYEE,
+                ApprovisionnementVasStatuts.EN_ATTENTE_PAIEMENT));
+  }
 }

@@ -4,6 +4,7 @@ import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.Dashboa
 import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.DemandeHeaderRow;
 import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.LigneInsert;
 import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.LigneRow;
+import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.PaiementRow;
 import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.ProduitMmRow;
 import com.flashops.api.approvisionnement.ApprovisionnementVasRepository.TotauxPeriode;
 import com.flashops.api.web.dto.ApprovisionnementVasDtos.ConsommationCalculView;
@@ -324,6 +325,28 @@ public class ApprovisionnementVasService {
     repo.insertHistorique(
         id, existing.statut(), target, actorId, commentaire != null ? commentaire : motif, now);
     return get(id);
+  }
+
+  @Transactional
+  public void deletePaiement(long paiementId, int actorId) {
+    PaiementRow paiement =
+        repo.findPaiement(paiementId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "paiement introuvable"));
+    LigneRow ligne =
+        repo.findLigne(paiement.ligneId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ligne introuvable"));
+    DemandeHeaderRow demande =
+        repo.findDemande(ligne.demandeId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "demande introuvable"));
+    if (!ApprovisionnementVasStatuts.canDeletePaiement(demande.statut())) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "suppression interdite après le statut En attente paiement / partiellement payée");
+    }
+    Instant now = Instant.now();
+    repo.deletePaiement(paiementId);
+    repo.refreshMontantPayeLigne(ligne.id());
+    refreshStatutPaiement(demande.id(), actorId, now);
   }
 
   @Transactional

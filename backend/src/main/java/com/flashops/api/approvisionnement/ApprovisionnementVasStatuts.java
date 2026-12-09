@@ -38,7 +38,7 @@ public final class ApprovisionnementVasStatuts {
           EN_ATTENTE_VALIDATION, Set.of(VALIDEE, REJETEE, ANNULEE),
           VALIDEE, Set.of(EN_ATTENTE_PAIEMENT, ANNULEE),
           EN_ATTENTE_PAIEMENT, Set.of(PARTIELLEMENT_PAYEE, PAYEE, ANNULEE),
-          PARTIELLEMENT_PAYEE, Set.of(PAYEE, PARTIELLEMENT_PAYEE, ANNULEE),
+          PARTIELLEMENT_PAYEE, Set.of(PAYEE, PARTIELLEMENT_PAYEE, EN_ATTENTE_PAIEMENT, ANNULEE),
           PAYEE, Set.of(),
           REJETEE, Set.of(),
           ANNULEE, Set.of());
@@ -77,5 +77,11 @@ public final class ApprovisionnementVasStatuts {
     return EN_ATTENTE_PAIEMENT.equals(s)
         || PARTIELLEMENT_PAYEE.equals(s)
         || VALIDEE.equals(s);
+  }
+
+  /** Suppression de ligne de paiement tant que le statut n'a pas dépassé l'attente / paiement partiel. */
+  public static boolean canDeletePaiement(String statut) {
+    String s = normalize(statut);
+    return EN_ATTENTE_PAIEMENT.equals(s) || PARTIELLEMENT_PAYEE.equals(s);
   }
 }

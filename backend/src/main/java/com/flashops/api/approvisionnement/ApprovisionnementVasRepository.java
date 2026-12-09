@@ -633,6 +633,24 @@ public class ApprovisionnementVasRepository {
     return ((Number) map.get("id")).longValue();
   }
 
+  public Optional<PaiementRow> findPaiement(long paiementId) {
+    List<PaiementRow> rows =
+        jdbc.query(
+            """
+            SELECT id, ligne_id, montant, devise, date_paiement, mode_paiement,
+                   reference_paiement, commentaire, utilisateur_id, cree_le
+            FROM paiements_recharge
+            WHERE id = ?
+            """,
+            PAIEMENT_ROW,
+            paiementId);
+    return rows.stream().findFirst();
+  }
+
+  public void deletePaiement(long paiementId) {
+    jdbc.update("DELETE FROM paiements_recharge WHERE id = ?", paiementId);
+  }
+
   public List<PaiementRow> listPaiementsByLigne(long ligneId) {
     return jdbc.query(
         """

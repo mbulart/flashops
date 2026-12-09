@@ -631,6 +631,9 @@ interface SoldeSeuilRow {
                         <th>Mode</th>
                         <th class="text-end">Montant</th>
                         <th>Référence</th>
+                        @if (canDeletePaiement()) {
+                          <th class="text-end" style="width: 3rem"></th>
+                        }
                       </tr>
                     </thead>
                     <tbody>
@@ -641,9 +644,25 @@ interface SoldeSeuilRow {
                           <td>{{ p.mode_paiement }}</td>
                           <td class="text-end mono">{{ formatAmount(p.montant) }} {{ p.devise }}</td>
                           <td>{{ p.reference_paiement || '—' }}</td>
+                          @if (canDeletePaiement()) {
+                            <td class="text-end">
+                              <button
+                                type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                title="Supprimer la ligne de paiement"
+                                (click)="supprimerPaiement(p.id)"
+                              >
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            </td>
+                          }
                         </tr>
                       } @empty {
-                        <tr><td colspan="5" class="text-muted text-center py-3">Aucun paiement.</td></tr>
+                        <tr>
+                          <td [attr.colspan]="canDeletePaiement() ? 6 : 5" class="text-muted text-center py-3">
+                            Aucun paiement.
+                          </td>
+                        </tr>
                       }
                     </tbody>
                   </table>
@@ -1151,6 +1170,18 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
     );
   }
 
+  /** Super admin ou gestionnaire VAS, tant que statut ≤ en attente / partiellement payée. */
+  canDeletePaiement(): boolean {
+    const roleOk =
+      this.isSuperAdmin() ||
+      this.auth.can('approvisionnement.vas.payer') ||
+      this.auth.can('approvisionnement.vas.ecrire');
+    return (
+      roleOk &&
+      (this.statut === 'en_attente_paiement' || this.statut === 'partiellement_payee')
+    );
+  }
+
   canExport(): boolean {
     return this.auth.can('approvisionnement.vas.exporter') || this.auth.can('approvisionnement.vas.lire');
   }
@@ -1466,6 +1497,18 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
       this.toast.error('Paiement refusé (plafond ou statut)');
     } finally {
       this.paying.set(false);
+    }
+  }
+
+  async supprimerPaiement(paiementId: number): Promise<void> {
+    if (!this.canDeletePaiement()) return;
+    if (!window.confirm('Supprimer cette ligne de paiement ?')) return;
+    try {
+      await firstValueFrom(this.api.deletePaiement(paiementId));
+      this.toast.success('Ligne de paiement supprimée');
+      await this.loadDemande(this.demandeId()!);
+    } catch {
+      this.toast.error('Suppression impossible');
     }
   }
 

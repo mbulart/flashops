@@ -205,6 +205,14 @@ public class ApprovisionnementVasController {
     return Map.of("data", service.createPaiement(ligneId, userId, body));
   }
 
+  @DeleteMapping("/paiements/{paiementId}")
+  public Map<String, Object> deletePaiement(@PathVariable long paiementId) {
+    int userId = AuthSupport.currentUserId();
+    requireAny(userId, "approvisionnement.vas.payer", "approvisionnement.vas.ecrire");
+    service.deletePaiement(paiementId, userId);
+    return Map.of("ok", true);
+  }
+
   @PutMapping("/{id}/situation-recharge")
   public Map<String, DemandeView> updateSituation(
       @PathVariable long id, @RequestBody SituationRechargeInput body) {

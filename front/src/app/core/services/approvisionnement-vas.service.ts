@@ -105,6 +105,10 @@ export class ApprovisionnementVasService {
       .pipe(map((r) => r.data));
   }
 
+  deletePaiement(paiementId: number) {
+    return this.http.delete<{ ok: boolean }>(`${this.baseUrl}/paiements/${paiementId}`);
+  }
+
   soldes() {
     return this.http
       .get<{ data: ApprovisionnementVasReleve[] }>(`${this.baseUrl}/soldes`)
