@@ -27,28 +27,26 @@ public class BonusSagRepository {
                  WHEN lower(coalesce(nullif(btrim(p.ecran), ''), '')) IN ('retrait', 'retraits') THEN 'retrait'
                  ELSE 'autre'
                END AS sens,
-               count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant,
-               coalesce(sum(f.commission), 0) AS commission
-        FROM pilotage.fait_operation AS f
-        INNER JOIN pilotage.dim_date AS d ON d.date_id = f.date_id
-        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id
-        INNER JOIN pilotage.dim_statut AS s ON s.statut_id = f.statut_id
-        INNER JOIN pilotage.dim_agence AS a ON a.agence_id = f.agence_id
+               coalesce(sum(agg.nb), 0)::bigint AS nb,
+               coalesce(sum(agg.montant), 0) AS montant,
+               coalesce(sum(agg.commission), 0) AS commission
+        FROM pilotage.agg_operation_agence_jour AS agg
+        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = agg.produit_id
+        INNER JOIN pilotage.dim_agence AS a ON a.agence_id = agg.agence_id
         INNER JOIN pilotage.dim_groupe_sag AS g ON g.groupe_sag_id = a.groupe_sag_id
         WHERE a.groupe_sag_id IS NOT NULL
           AND a.groupe_sag_id <> 0
           AND g.groupe_sag_id <> 0
-          AND d.jour >= ?::date
-          AND d.jour <= ?::date
-          AND s.statut_uniforme = 'Succès'
+          AND agg.jour >= ?::date
+          AND agg.jour <= ?::date
+          AND agg.statut_uniforme = 'Succès'
           AND lower(coalesce(nullif(btrim(p.ecran), ''), '')) IN ('envoi', 'envois', 'retrait', 'retraits')
         """);
     var args = new ArrayList<Object>();
     args.add(from);
     args.add(to);
     appendProduitFilter(sql, args, produitIds);
-    appendAgenceFilter(sql, args, restrictAgenceIds);
+    appendAgenceFilter(sql, args, restrictAgenceIds, "a");
     sql.append(
         """
          GROUP BY g.groupe_sag_id, g.code, g.libelle, 4
@@ -89,28 +87,26 @@ public class BonusSagRepository {
                  WHEN lower(coalesce(nullif(btrim(p.ecran), ''), '')) IN ('retrait', 'retraits') THEN 'retrait'
                  ELSE 'autre'
                END AS sens,
-               count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant,
-               coalesce(sum(f.commission), 0) AS commission
-        FROM pilotage.fait_operation AS f
-        INNER JOIN pilotage.dim_date AS d ON d.date_id = f.date_id
-        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id
-        INNER JOIN pilotage.dim_statut AS s ON s.statut_id = f.statut_id
-        INNER JOIN pilotage.dim_agence AS a ON a.agence_id = f.agence_id
+               coalesce(sum(agg.nb), 0)::bigint AS nb,
+               coalesce(sum(agg.montant), 0) AS montant,
+               coalesce(sum(agg.commission), 0) AS commission
+        FROM pilotage.agg_operation_agence_jour AS agg
+        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = agg.produit_id
+        INNER JOIN pilotage.dim_agence AS a ON a.agence_id = agg.agence_id
         INNER JOIN pilotage.dim_groupe_sag AS g ON g.groupe_sag_id = a.groupe_sag_id
         WHERE a.groupe_sag_id IS NOT NULL
           AND a.groupe_sag_id <> 0
           AND g.groupe_sag_id <> 0
-          AND d.jour >= ?::date
-          AND d.jour <= ?::date
-          AND s.statut_uniforme = 'Succès'
+          AND agg.jour >= ?::date
+          AND agg.jour <= ?::date
+          AND agg.statut_uniforme = 'Succès'
           AND lower(coalesce(nullif(btrim(p.ecran), ''), '')) IN ('envoi', 'envois', 'retrait', 'retraits')
         """);
     var args = new ArrayList<Object>();
     args.add(from);
     args.add(to);
     appendProduitFilter(sql, args, produitIds);
-    appendAgenceFilter(sql, args, restrictAgenceIds);
+    appendAgenceFilter(sql, args, restrictAgenceIds, "a");
     sql.append(
         """
          GROUP BY a.agence_id, a.code_agence, a.nom, a.pos_id, a.fp_agent,
@@ -141,38 +137,36 @@ public class BonusSagRepository {
     var sql = new StringBuilder(
         """
         SELECT
-          count(*) FILTER (
+          coalesce(sum(agg.nb) FILTER (
             WHERE a.agence_id IS NULL
                OR a.groupe_sag_id IS NULL
                OR a.groupe_sag_id = 0
-          )::bigint AS ops_hors_groupe,
-          coalesce(sum(f.montant) FILTER (
+          ), 0)::bigint AS ops_hors_groupe,
+          coalesce(sum(agg.montant) FILTER (
             WHERE a.agence_id IS NULL
                OR a.groupe_sag_id IS NULL
                OR a.groupe_sag_id = 0
           ), 0) AS montant_hors_groupe,
-          count(*) FILTER (
+          coalesce(sum(agg.nb) FILTER (
             WHERE a.agence_id IS NOT NULL
               AND a.groupe_sag_id IS NOT NULL
               AND a.groupe_sag_id <> 0
               AND lower(coalesce(nullif(btrim(p.ecran), ''), ''))
                     NOT IN ('envoi', 'envois', 'retrait', 'retraits')
-          )::bigint AS ops_autre_ecran
-        FROM pilotage.fait_operation AS f
-        INNER JOIN pilotage.dim_date AS d ON d.date_id = f.date_id
-        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id
-        INNER JOIN pilotage.dim_statut AS s ON s.statut_id = f.statut_id
-        LEFT JOIN pilotage.dim_agence AS a ON a.agence_id = f.agence_id
-        WHERE d.jour >= ?::date
-          AND d.jour <= ?::date
-          AND s.statut_uniforme = 'Succès'
+          ), 0)::bigint AS ops_autre_ecran
+        FROM pilotage.agg_operation_agence_jour AS agg
+        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = agg.produit_id
+        LEFT JOIN pilotage.dim_agence AS a ON a.agence_id = agg.agence_id
+        WHERE agg.jour >= ?::date
+          AND agg.jour <= ?::date
+          AND agg.statut_uniforme = 'Succès'
         """);
     var args = new ArrayList<Object>();
     args.add(from);
     args.add(to);
     appendProduitFilter(sql, args, produitIds);
     if (restrictAgenceIds != null && !restrictAgenceIds.isEmpty()) {
-      sql.append(" AND f.agence_id = ANY(?)");
+      sql.append(" AND agg.agence_id = ANY(?)");
       args.add(restrictAgenceIds.toArray(new Integer[0]));
     }
     return jdbc.query(
@@ -197,9 +191,9 @@ public class BonusSagRepository {
   }
 
   private static void appendAgenceFilter(
-      StringBuilder sql, List<Object> args, List<Integer> restrictAgenceIds) {
+      StringBuilder sql, List<Object> args, List<Integer> restrictAgenceIds, String alias) {
     if (restrictAgenceIds != null && !restrictAgenceIds.isEmpty()) {
-      sql.append(" AND a.agence_id = ANY(?)");
+      sql.append(" AND ").append(alias).append(".agence_id = ANY(?)");
       args.add(restrictAgenceIds.toArray(new Integer[0]));
     }
   }
