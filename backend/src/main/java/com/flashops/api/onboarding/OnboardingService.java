@@ -27,6 +27,8 @@ public class OnboardingService {
   private final GeoReferentielService geo;
   private final OnboardingDocumentStorage storage;
   private final OnboardingMailService mail;
+  private final OnboardingSettingsRepository settings;
+  private final OnboardingFormRepository forms;
 
   public OnboardingService(
       OnboardingRepository onboarding,
@@ -34,13 +36,51 @@ public class OnboardingService {
       WorkflowEngine engine,
       GeoReferentielService geo,
       OnboardingDocumentStorage storage,
-      OnboardingMailService mail) {
+      OnboardingMailService mail,
+      OnboardingSettingsRepository settings,
+      OnboardingFormRepository forms) {
     this.onboarding = onboarding;
     this.workflows = workflows;
     this.engine = engine;
     this.geo = geo;
     this.storage = storage;
     this.mail = mail;
+    this.settings = settings;
+    this.forms = forms;
+  }
+
+  public java.util.Map<String, Object> settings() {
+    return settings.get();
+  }
+
+  public java.util.Map<String, Object> updateSettings(Boolean mailChaqueEtape, Long formulaireActifId) {
+    return settings.update(mailChaqueEtape, formulaireActifId);
+  }
+
+  public java.util.List<java.util.Map<String, Object>> listForms() {
+    return forms.list();
+  }
+
+  public java.util.Map<String, Object> getForm(long id) {
+    return forms.get(id);
+  }
+
+  public java.util.Map<String, Object> activeForm() {
+    return forms.activePublic();
+  }
+
+  public java.util.Map<String, Object> saveForm(
+      Long id, String code, String libelle, String description, Boolean actif, Object schema) {
+    return forms.save(id, code, libelle, description, actif, schema);
+  }
+
+  public java.util.Map<String, Object> attachFormWorkflows(
+      long formId, java.util.List<java.util.Map<String, Object>> workflows) {
+    return forms.attachWorkflows(formId, workflows);
+  }
+
+  public boolean mailChaqueEtapeEnabled() {
+    return settings.mailChaqueEtape();
   }
 
   public List<OnboardingDtos.Lieu> provinces() {
@@ -212,7 +252,7 @@ public class OnboardingService {
   public OnboardingDtos.Candidature act(
       long taskId, int userId, OnboardingDtos.TaskActionInput input) {
     WorkflowEngine.ActOutcome outcome = engine.act(taskId, userId, input);
-    if (outcome.shouldNotify()) {
+    if (outcome.shouldNotify() && settings.mailChaqueEtape()) {
       mail.notifyProgress(
           onboarding.get(outcome.candidatureId(), false, true), userId, outcome.noteDemandeur());
     }
@@ -243,7 +283,7 @@ public class OnboardingService {
         "conforme".equals(statut) ? "DOCUMENT_VALIDE" : "DOCUMENT_REJETE",
         "conforme".equals(statut) ? "Document validé" : "Document rejeté",
         code + (note == null ? "" : " — " + note));
-    if ("non_conforme".equals(statut)) {
+    if ("non_conforme".equals(statut) && settings.mailChaqueEtape()) {
       OnboardingDtos.Document doc = documentOf(candidatureId, code);
       String label = doc.typeLibelle() == null || doc.typeLibelle().isBlank() ? code : doc.typeLibelle();
       mail.notifyDocumentRejected(onboarding.get(candidatureId, false, true), userId, label, note);

@@ -124,4 +124,94 @@ public class OnboardingController {
     String valeur = body == null ? null : body.get("valeur");
     return Map.of("data", onboarding.saveDocumentValeur(id, typeCode, valeur));
   }
+
+  @GetMapping("/reglages")
+  public Map<String, Object> settings() {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    return Map.of("data", onboarding.settings());
+  }
+
+  @PutMapping("/reglages")
+  public Map<String, Object> updateSettings(@RequestBody(required = false) Map<String, Object> body) {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    Boolean mail =
+        body == null || body.get("mail_chaque_etape") == null
+            ? null
+            : Boolean.valueOf(String.valueOf(body.get("mail_chaque_etape")));
+    Long formId = null;
+    if (body != null && body.get("formulaire_actif_id") != null) {
+      formId = Long.valueOf(String.valueOf(body.get("formulaire_actif_id")));
+    }
+    return Map.of("data", onboarding.updateSettings(mail, formId));
+  }
+
+  @GetMapping("/formulaires")
+  public Map<String, Object> listForms() {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    return Map.of("data", onboarding.listForms());
+  }
+
+  @GetMapping("/formulaires/{id}")
+  public Map<String, Object> getForm(@PathVariable long id) {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    return Map.of("data", onboarding.getForm(id));
+  }
+
+  @PostMapping("/formulaires")
+  public Map<String, Object> createForm(@RequestBody Map<String, Object> body) {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    return Map.of(
+        "data",
+        onboarding.saveForm(
+            null,
+            str(body, "code"),
+            str(body, "libelle"),
+            str(body, "description"),
+            bool(body, "actif"),
+            body.get("schema")));
+  }
+
+  @PutMapping("/formulaires/{id}")
+  public Map<String, Object> updateForm(
+      @PathVariable long id, @RequestBody Map<String, Object> body) {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    return Map.of(
+        "data",
+        onboarding.saveForm(
+            id,
+            str(body, "code"),
+            str(body, "libelle"),
+            str(body, "description"),
+            bool(body, "actif"),
+            body.get("schema")));
+  }
+
+  @PutMapping("/formulaires/{id}/workflows")
+  public Map<String, Object> attachWorkflows(
+      @PathVariable long id, @RequestBody Map<String, Object> body) {
+    permissions.requireAny(
+        AuthSupport.currentUserId(), "onboarding.admin", "workflow.admin");
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> workflows =
+        body == null || body.get("workflows") == null
+            ? List.of()
+            : (List<Map<String, Object>>) body.get("workflows");
+    return Map.of("data", onboarding.attachFormWorkflows(id, workflows));
+  }
+
+  private static String str(Map<String, Object> body, String key) {
+    if (body == null || body.get(key) == null) return null;
+    return String.valueOf(body.get(key));
+  }
+
+  private static Boolean bool(Map<String, Object> body, String key) {
+    if (body == null || body.get(key) == null) return null;
+    return Boolean.valueOf(String.valueOf(body.get(key)));
+  }
 }

@@ -78,6 +78,11 @@ public class PublicOnboardingController {
     return Map.of("data", onboarding.referentiels());
   }
 
+  @GetMapping("/formulaire")
+  public Map<String, Object> formulaire() {
+    return Map.of("data", onboarding.activeForm());
+  }
+
   @GetMapping("/geo/provinces")
   public Map<String, List<OnboardingDtos.Lieu>> provinces() {
     return Map.of("data", onboarding.provinces());

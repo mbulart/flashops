@@ -46,6 +46,7 @@ public final class WorkflowDtos {
       String icone,
       String couleur,
       int ordre,
+      Integer pourcentage,
       boolean actif,
       boolean initiale,
       boolean terminale,
@@ -89,6 +90,7 @@ public final class WorkflowDtos {
       String icone,
       String couleur,
       Integer ordre,
+      Integer pourcentage,
       Boolean actif,
       @JsonProperty("delai_heures") Integer delaiHeures,
       String roles) {}

@@ -266,7 +266,7 @@ public class OnboardingRepository {
             """
             SELECT c.*, wi.id instance_id, n.code etape_code, n.id etape_id,
               coalesce(n.libelle_candidat,n.nom) etape_libelle,
-              n.ordre_affichage, mx.max_ordre
+              n.ordre_affichage, n.pourcentage AS etape_pourcentage, mx.max_ordre
             FROM onboarding.candidatures c
             LEFT JOIN workflow.instances wi ON wi.domaine='onboarding'
               AND wi.type_dossier='candidature_sag' AND wi.dossier_id=c.id
@@ -394,7 +394,13 @@ public class OnboardingRepository {
     Long instanceId = (Long) rs.getObject("instance_id");
     int max = rs.getObject("max_ordre") == null ? 100 : rs.getInt("max_ordre");
     int order = rs.getObject("ordre_affichage") == null ? 0 : rs.getInt("ordre_affichage");
-    int progress = Math.min(100, Math.max(0, max == 0 ? 0 : order * 100 / max));
+    Integer pctCol = (Integer) rs.getObject("etape_pourcentage");
+    int progress;
+    if (pctCol != null) {
+      progress = Math.min(100, Math.max(0, pctCol));
+    } else {
+      progress = Math.min(100, Math.max(0, max == 0 ? 0 : (int) Math.round(order * 100.0 / max)));
+    }
     Long etapeId = (Long) rs.getObject("etape_id");
     return new Candidature(
         id, rs.getString("reference"), token ? rs.getString("jeton_suivi") : null,

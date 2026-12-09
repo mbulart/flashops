@@ -9,6 +9,7 @@ import {
   CandidatureDocument,
   CandidatureDraft,
   GeoLieu,
+  OnboardingFormStep,
   OnboardingOption,
   OnboardingReferentiels,
 } from '../../core/models/onboarding.models';
@@ -62,9 +63,9 @@ interface PreviewState {
         <div class="wizard-title">
           <div>
             <span class="text-muted small">Candidature distributeur</span>
-            <h1>{{ steps[step()].label }}</h1>
+            <h1>{{ steps()[step()]?.label || 'Candidature' }}</h1>
           </div>
-          <span class="small text-muted">Étape {{ step() + 1 }} / {{ steps.length }}</span>
+          <span class="small text-muted">Étape {{ step() + 1 }} / {{ steps().length }}</span>
         </div>
         <div class="progress" role="progressbar" [attr.aria-valuenow]="progress()">
           <div class="progress-bar" [style.width.%]="progress()"></div>
@@ -83,8 +84,8 @@ interface PreviewState {
               @if (notice()) {
                 <p class="form-note" role="status">{{ notice() }}</p>
               }
-              @switch (step()) {
-                @case (0) {
+              @switch (stepKey()) {
+                @case ('identification') {
                   <div class="form-grid">
                     <label>
                       Adresse e-mail <span class="req">*</span>
@@ -98,7 +99,7 @@ interface PreviewState {
                     </label>
                   </div>
                 }
-                @case (1) {
+                @case ('gerant') {
                   <div class="form-grid">
                     <label>
                       Nom <span class="req">*</span>
@@ -122,7 +123,7 @@ interface PreviewState {
                     </label>
                   </div>
                 }
-                @case (2) {
+                @case ('entreprise') {
                   <div class="form-grid">
                     <label>
                       Raison sociale <span class="req">*</span>
@@ -176,7 +177,7 @@ interface PreviewState {
                     }
                   </div>
                 }
-                @case (3) {
+                @case ('services') {
                   @if (err('services')) { <p class="field-error mb-2">{{ err('services') }}</p> }
                   @for (family of serviceFamilies(); track family.name) {
                     <fieldset class="choice-group"><legend>{{ family.name }}</legend>
@@ -191,7 +192,7 @@ interface PreviewState {
                     </fieldset>
                   } @empty { <p class="text-muted mb-0">Aucun service disponible.</p> }
                 }
-                @case (4) {
+                @case ('points') {
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <p class="text-muted small mb-0">Au moins un emplacement. <span class="req">*</span></p>
                     <button type="button" class="btn btn-outline-dark btn-sm" (click)="addOutlet()"><i class="bi bi-plus-lg me-1"></i>Ajouter</button>
@@ -244,7 +245,7 @@ interface PreviewState {
                     </div>
                   }
                 }
-                @case (5) {
+                @case ('documents') {
                   <p class="text-muted small mb-2">PDF ou image, 8 Mo maximum. La prévisualisation s’ouvre avant validation.</p>
                   @for (doc of draft.documents; track doc.type_code) {
                     <div class="document-row">
@@ -267,7 +268,7 @@ interface PreviewState {
                     </div>
                   } @empty { <p class="text-muted mb-0">Aucun type de document n’est configuré.</p> }
                 }
-                @case (6) {
+                @case ('recap') {
                   <div class="recap">
                     <div><span>Contact</span><strong>{{ draft.email || '—' }} · {{ draft.telephone || '—' }}</strong></div>
                     <div><span>Gérant</span><strong>{{ draft.representant.prenom }} {{ draft.representant.nom }}</strong></div>
@@ -288,7 +289,7 @@ interface PreviewState {
           <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="step() === 0 || saving() || sliding()" (click)="previous()">Précédent</button>
           <div class="footer-actions">
             <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="saving() || submitting() || sliding() || !!loadError()" (click)="saveDraft()">Enregistrer en brouillon</button>
-            @if (step() < steps.length - 1) {
+            @if (step() < steps().length - 1) {
               <button type="button" class="btn btn-primary btn-sm" [disabled]="saving() || sliding() || !!loadError()" (click)="next()">Continuer</button>
             } @else {
               <button type="button" class="btn btn-primary btn-sm" [disabled]="saving() || submitting() || sliding()" (click)="submit()">{{ submitting() ? 'Envoi…' : 'Soumettre la candidature' }}</button>
@@ -421,16 +422,17 @@ export class OnboardingWizardPageComponent implements OnInit {
     () => this.appSettings.settings().logo_light || '/branding/logo-light1.png'
   );
 
-  readonly steps = [
-    { label: 'Identification' },
-    { label: 'Gérant' },
-    { label: 'Entreprise' },
-    { label: 'Services' },
-    { label: 'Points de vente' },
-    { label: 'Documents' },
-    { label: 'Récapitulatif' },
-  ];
+  readonly steps = signal<OnboardingFormStep[]>([
+    { key: 'identification', label: 'Identification', fields: [] },
+    { key: 'gerant', label: 'Gérant', fields: [] },
+    { key: 'entreprise', label: 'Entreprise', fields: [] },
+    { key: 'services', label: 'Services', fields: [] },
+    { key: 'points', label: 'Points de vente', fields: [] },
+    { key: 'documents', label: 'Documents', fields: [] },
+    { key: 'recap', label: 'Récapitulatif', fields: [] },
+  ]);
   readonly step = signal(0);
+  readonly stepKey = computed(() => this.steps()[this.step()]?.key || 'identification');
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly submitting = signal(false);
@@ -452,7 +454,10 @@ export class OnboardingWizardPageComponent implements OnInit {
     const url = this.preview()?.url;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
-  readonly progress = computed(() => ((this.step() + 1) / this.steps.length) * 100);
+  readonly progress = computed(() => {
+    const total = Math.max(this.steps().length, 1);
+    return ((this.step() + 1) / total) * 100;
+  });
   readonly serviceFamilies = computed(() => {
     const groups = new Map<string, OnboardingOption[]>();
     for (const item of this.refs().services || []) {
@@ -499,12 +504,22 @@ export class OnboardingWizardPageComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [refs, provinces] = await Promise.all([
+      const [refs, provinces, form] = await Promise.all([
         firstValueFrom(this.service.referentiels()),
         firstValueFrom(this.service.provinces()).catch(() => [] as GeoLieu[]),
+        firstValueFrom(this.service.publicForm()).catch(() => null),
       ]);
       this.refs.set(refs || {});
       this.provinces = provinces || [];
+      if (form?.schema?.steps?.length) {
+        this.steps.set(
+          form.schema.steps.map((step) => ({
+            key: step.key,
+            label: step.label,
+            fields: step.fields || [],
+          }))
+        );
+      }
       this.draft.documents = (refs?.types_documents || []).map((item) => ({
         type_code: item.code,
         type_libelle: item.libelle,
@@ -660,7 +675,7 @@ export class OnboardingWizardPageComponent implements OnInit {
     }
     this.formError.set('');
     this.remember();
-    await this.goToStep(Math.min(this.step() + 1, this.steps.length - 1), 'next');
+    await this.goToStep(Math.min(this.step() + 1, this.steps().length - 1), 'next');
   }
 
   async previous(): Promise<void> {
@@ -678,7 +693,7 @@ export class OnboardingWizardPageComponent implements OnInit {
   }
 
   async submit(): Promise<void> {
-    for (let index = 0; index < this.steps.length - 1; index++) {
+    for (let index = 0; index < this.steps().length - 1; index++) {
       const found = this.validate(index);
       if (Object.keys(found).length) {
         this.errors.set(found);
@@ -687,11 +702,12 @@ export class OnboardingWizardPageComponent implements OnInit {
         return;
       }
     }
-    const documents = this.validate(this.steps.length - 2);
+    const documentsIndex = this.steps().findIndex((step) => step.key === 'documents');
+    const documents = this.validate(documentsIndex >= 0 ? documentsIndex : this.steps().length - 2);
     if (Object.keys(documents).length) {
       this.errors.set(documents);
       this.formError.set('Corrigez les champs indiqués.');
-      await this.goToStep(this.steps.length - 2, 'prev');
+      await this.goToStep(documentsIndex >= 0 ? documentsIndex : this.steps().length - 2, 'prev');
       return;
     }
     this.formError.set('');
@@ -876,7 +892,8 @@ export class OnboardingWizardPageComponent implements OnInit {
     const need = (key: string, value?: string | null) => {
       if (!value || !value.trim()) found[key] = 'Champ obligatoire.';
     };
-    if (step === 0) {
+    const key = this.steps()[step]?.key || '';
+    if (key === 'identification') {
       need('email', this.draft.email);
       if (this.draft.email?.trim() && !this.emailOk(this.draft.email)) found['email'] = 'Adresse e-mail invalide.';
       need('telephone', this.draft.telephone);
@@ -884,7 +901,7 @@ export class OnboardingWizardPageComponent implements OnInit {
         found['telephone'] = 'Numéro de téléphone invalide.';
       }
     }
-    if (step === 1) {
+    if (key === 'gerant') {
       need('nom', this.draft.representant.nom);
       need('prenom', this.draft.representant.prenom);
       if (this.draft.representant.email?.trim() && !this.emailOk(this.draft.representant.email)) {
@@ -894,7 +911,7 @@ export class OnboardingWizardPageComponent implements OnInit {
         found['telGerant'] = 'Numéro de téléphone invalide.';
       }
     }
-    if (step === 2) {
+    if (key === 'entreprise') {
       need('raison', this.draft.entreprise.raison_sociale);
       need('forme', this.draft.entreprise.forme_juridique);
       need('adresse', this.draft.entreprise.adresse);
@@ -902,10 +919,10 @@ export class OnboardingWizardPageComponent implements OnInit {
       need('ville', this.draft.entreprise.ville);
       if (this.entCommunes.length) need('commune', this.draft.entreprise.commune);
     }
-    if (step === 3 && !this.draft.services.length) {
+    if (key === 'services' && !this.draft.services.length) {
       found['services'] = 'Sélectionnez au moins un service.';
     }
-    if (step === 4) {
+    if (key === 'points') {
       if (!this.draft.points_vente.length) found['points'] = 'Ajoutez un point de vente.';
       this.draft.points_vente.forEach((outlet, index) => {
         need(`pv${index}nom`, outlet.nom);
@@ -915,7 +932,7 @@ export class OnboardingWizardPageComponent implements OnInit {
         if (this.outletGeo[index]?.communes.length) need(`pv${index}commune`, outlet.commune);
       });
     }
-    if (step === 5) {
+    if (key === 'documents') {
       for (const doc of this.draft.documents) {
         if (this.docRequired(doc.type_code) && !doc.a_fichier) {
           found['doc' + doc.type_code] = 'Document obligatoire.';
@@ -949,7 +966,7 @@ export class OnboardingWizardPageComponent implements OnInit {
         return prev ? { ...doc, ...prev, type_libelle: doc.type_libelle || prev.type_libelle } : doc;
       }),
     };
-    this.step.set(Math.min(Math.max(saved.step || 0, 0), this.steps.length - 1));
+    this.step.set(Math.min(Math.max(saved.step || 0, 0), this.steps().length - 1));
     this.draftId = saved.id;
     this.token = saved.jeton || '';
     this.reference = saved.reference || '';

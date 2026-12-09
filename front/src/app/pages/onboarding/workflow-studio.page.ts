@@ -52,6 +52,7 @@ interface StudioDraft {
   icone?: string;
   couleur?: string;
   delai_heures?: number | null;
+  pourcentage?: number | null;
   roles?: string;
   texte_bouton?: string;
   type_action?: string;
@@ -135,7 +136,7 @@ interface DragSession {
                       <i class="bi bi-chevron-right chevron"></i>
                       <span class="mark" [style.background]="step.couleur || '#191919'"></span>
                       <span class="titles">
-                        <strong>{{ step.libelle }}</strong>
+                        <strong>{{ step.libelle }}@if (step.pourcentage != null) { <em class="pct">{{ step.pourcentage }}%</em> }</strong>
                         <small>{{ stepLabel(step.type) }} · {{ step.code }} · {{ (step.actions || []).length }} action(s){{ step.actif === false ? ' · inactive' : '' }}</small>
                       </span>
                     </button>
@@ -216,8 +217,9 @@ interface DragSession {
               <label>Description<textarea class="form-control" name="description" rows="2" [(ngModel)]="draft.description"></textarea></label>
               <div class="split">
                 <label>Délai indicatif (heures)<input class="form-control" type="number" name="delai" [(ngModel)]="draft.delai_heures" /></label>
-                <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-circle" /></label>
+                <label>Pourcentage (0-100)<input class="form-control" type="number" min="0" max="100" name="pourcentage" [(ngModel)]="draft.pourcentage" /></label>
               </div>
+              <label>Icône<input class="form-control" name="icone" [(ngModel)]="draft.icone" placeholder="bi-circle" /></label>
               <div class="swatches">
                 @for (color of colors; track color) {
                   <button type="button" [style.background]="color" [class.on]="draft.couleur === color" (click)="draft.couleur = color"></button>
@@ -334,6 +336,7 @@ interface DragSession {
     .mark{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;flex:0 0 auto}
     .titles{display:grid;min-width:0}
     .titles strong{font-size:.95rem;line-height:1.25;color:var(--bs-body-color)}
+    .titles .pct{font-style:normal;font-size:.72rem;font-weight:700;margin-left:.4rem;color:#6b5600;background:#fff4c2;border-radius:999px;padding:.05rem .4rem}
     .titles small{font-size:.75rem}
     .menu{position:relative}
     .icon{width:2rem;height:2rem;border:1px solid var(--bs-border-color)!important;border-radius:.45rem;display:inline-grid;place-items:center;color:var(--bs-body-color)}
@@ -574,7 +577,10 @@ export class WorkflowStudioPageComponent implements OnInit, OnDestroy {
   }
 
   startStep(): void {
-    this.draft = { libelle: '', code: '', type: 'etape', description: '', icone: 'bi-circle', couleur: '#191919', roles: 'ONBOARDING' };
+    this.draft = {
+      libelle: '', code: '', type: 'etape', description: '', icone: 'bi-circle', couleur: '#191919',
+      roles: 'ONBOARDING', pourcentage: 0,
+    };
     this.error.set('');
     this.editor.set({ kind: 'step' });
   }
@@ -724,6 +730,11 @@ export class WorkflowStudioPageComponent implements OnInit, OnDestroy {
   }
 
   private payloadStep() {
+    const rawPct = this.draft.pourcentage;
+    const pourcentage =
+      rawPct == null || rawPct === ('' as unknown)
+        ? null
+        : Math.min(100, Math.max(0, Number(rawPct)));
     return {
       code: this.draft.code,
       libelle: this.draft.libelle,
@@ -732,6 +743,7 @@ export class WorkflowStudioPageComponent implements OnInit, OnDestroy {
       icone: this.draft.icone,
       couleur: this.draft.couleur,
       ordre: this.draft.ordre,
+      pourcentage: Number.isFinite(pourcentage as number) ? pourcentage : null,
       delai_heures: this.draft.delai_heures,
       roles: this.draft.roles,
       actif: this.draft.actif !== false,

@@ -129,13 +129,13 @@ public class WorkflowStudioRepository {
         """
         INSERT INTO workflow.nodes
           (version_id, code, nom, description, type_node, ordre_affichage, delai_cible_heures,
-           visible_candidat, libelle_candidat, icone, couleur, actif)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+           visible_candidat, libelle_candidat, icone, couleur, actif, pourcentage)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
         """,
         Long.class, versionId, stepCode, libelle, text(input.description(), 2000), type, ordre,
         input.delaiHeures(), !"debut".equals(type), libelle,
         clip(blankToNull(input.icone()), 80), clip(blankToNull(input.couleur()), 20),
-        input.actif() == null || input.actif());
+        input.actif() == null || input.actif(), clampPct(input.pourcentage()));
     replaceRules(nodeId, input.roles());
     return studio();
   }
@@ -158,13 +158,14 @@ public class WorkflowStudioRepository {
           libelle_candidat = coalesce(?, libelle_candidat),
           icone = ?,
           couleur = ?,
-          actif = coalesce(?, actif)
+          actif = coalesce(?, actif),
+          pourcentage = coalesce(?, pourcentage)
         WHERE id = ?
         """,
         input.code() == null || input.code().isBlank() ? null : code(input.code(), input.libelle()),
         libelle, text(input.description(), 2000), type, input.ordre(), input.delaiHeures(), libelle,
         clip(blankToNull(input.icone()), 80), clip(blankToNull(input.couleur()), 20),
-        input.actif(), target);
+        input.actif(), clampPct(input.pourcentage()), target);
     if (input.roles() != null) replaceRules(target, input.roles());
     return studio();
   }
@@ -330,7 +331,7 @@ public class WorkflowStudioRepository {
     return jdbc.query(
         """
         SELECT n.id, n.code, n.nom, n.description, n.type_node, n.icone, n.couleur, n.ordre_affichage,
-          n.actif, n.delai_cible_heures,
+          n.pourcentage, n.actif, n.delai_cible_heures,
           (SELECT string_agg(ar.role_code, ',' ORDER BY ar.id)
            FROM workflow.actor_rules ar WHERE ar.node_id=n.id)
         FROM workflow.nodes n
@@ -341,9 +342,10 @@ public class WorkflowStudioRepository {
           String type = rs.getString(5);
           return new StepView(
               rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), type,
-              rs.getString(6), rs.getString(7), rs.getInt(8), rs.getBoolean(9),
+              rs.getString(6), rs.getString(7), rs.getInt(8), (Integer) rs.getObject(9),
+              rs.getBoolean(10),
               "debut".equals(type), type != null && type.startsWith("fin_"),
-              (Integer) rs.getObject(10), rs.getString(11),
+              (Integer) rs.getObject(11), rs.getString(12),
               byNode.getOrDefault(rs.getLong(1), List.of()));
         }, versionId);
   }
@@ -385,14 +387,16 @@ public class WorkflowStudioRepository {
           """
           INSERT INTO workflow.nodes
             (version_id, code, nom, description, type_node, ordre_affichage, delai_cible_heures,
-             delai_max_heures, visible_candidat, libelle_candidat, icone, couleur, actif, supprime_le)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+             delai_max_heures, visible_candidat, libelle_candidat, icone, couleur, actif, supprime_le,
+             pourcentage)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
           """,
           Long.class, newId, row.get("code"), row.get("nom"), row.get("description"),
           row.get("type_node"), intOf(row.get("ordre_affichage")), intOrNull(row.get("delai_cible_heures")),
           intOrNull(row.get("delai_max_heures")), bool(row.get("visible_candidat")),
           row.get("libelle_candidat"), row.get("icone"), row.get("couleur"),
-          row.get("actif") == null || bool(row.get("actif")), row.get("supprime_le"));
+          row.get("actif") == null || bool(row.get("actif")), row.get("supprime_le"),
+          intOrNull(row.get("pourcentage")));
       nodes.put(lng(row.get("id")), copy);
     }
     Map<Long, Long> actions = new HashMap<>();
@@ -534,6 +538,11 @@ public class WorkflowStudioRepository {
 
   private static int intOf(Object value) {
     return value == null ? 0 : ((Number) value).intValue();
+  }
+
+  private static Integer clampPct(Integer value) {
+    if (value == null) return null;
+    return Math.min(100, Math.max(0, value));
   }
 
   private static Integer intOrNull(Object value) {

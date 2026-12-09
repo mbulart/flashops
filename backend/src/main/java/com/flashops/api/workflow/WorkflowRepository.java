@@ -73,6 +73,30 @@ public class WorkflowRepository {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "action indisponible"));
   }
 
+  /** Première transition sortante du nœud (ex. soumission si le code SOUMETTRE n'existe pas). */
+  public Transition firstOutgoing(long versionId, long nodeId) {
+    return jdbc.query(
+            """
+            SELECT t.id,nd.id,nd.code,coalesce(nd.libelle_candidat,nd.nom),nd.type_node,
+              a.code,a.libelle,(a.commentaire_obligatoire OR a.motif_obligatoire),
+              a.documents_requis,a.notifier,a.roles,a.type_action
+            FROM workflow.transitions t JOIN workflow.nodes nd ON nd.id=t.node_dest_id
+            JOIN workflow.actions a ON a.id=t.action_id
+            WHERE t.version_id=? AND t.node_source_id=?
+              AND a.actif AND a.supprime_le IS NULL
+              AND coalesce(a.type_action,'') <> 'note'
+            ORDER BY a.ordre, a.id
+            LIMIT 1
+            """,
+            (rs, n) -> new Transition(rs.getLong(1), rs.getLong(2), rs.getString(3),
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7),
+                rs.getBoolean(8), rs.getBoolean(9), rs.getBoolean(10), rs.getString(11),
+                rs.getString(12)), versionId, nodeId)
+        .stream().findFirst()
+        .orElseThrow(() -> new ResponseStatusException(
+            HttpStatus.CONFLICT, "aucune transition de démarrage sur ce workflow"));
+  }
+
   public void move(long instanceId, Transition transition) {
     String status = switch (transition.destinationType()) {
       case "fin_ok" -> "termine_ok";

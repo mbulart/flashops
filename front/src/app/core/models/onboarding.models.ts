@@ -183,8 +183,10 @@ export interface WorkflowDefinition {
   id: number | string;
   code: string;
   libelle: string;
+  description?: string;
   version?: number;
   statut?: string;
+  type_dossier?: string;
   nodes?: WorkflowNode[];
   updated_at?: string;
 }
@@ -226,12 +228,63 @@ export interface WorkflowStep {
   icone?: string;
   couleur?: string;
   ordre?: number;
+  pourcentage?: number | null;
   actif?: boolean;
   initiale?: boolean;
   terminale?: boolean;
   delai_heures?: number | null;
   roles?: string;
   actions?: WorkflowActionConfig[];
+}
+
+export interface OnboardingFormField {
+  key: string;
+  type: string;
+  label: string;
+  required?: boolean;
+  className?: string;
+  optionsSource?: string;
+  props?: Record<string, unknown>;
+}
+
+export interface OnboardingFormStep {
+  key: string;
+  label: string;
+  fields: OnboardingFormField[];
+}
+
+export interface OnboardingFormSchema {
+  version?: number;
+  steps: OnboardingFormStep[];
+}
+
+export interface OnboardingFormWorkflowLink {
+  workflow_definition_id: number | string;
+  principal?: boolean;
+  ordre?: number;
+  code?: string;
+  libelle?: string;
+  type_dossier?: string;
+  statut?: string;
+  workflow_code?: string;
+}
+
+export interface OnboardingFormDefinition {
+  id: number;
+  code: string;
+  libelle: string;
+  description?: string;
+  actif?: boolean;
+  schema?: OnboardingFormSchema;
+  workflows?: OnboardingFormWorkflowLink[];
+  workflows_count?: number;
+}
+
+export interface OnboardingReglages {
+  mail_chaque_etape: boolean;
+  formulaire_actif_id?: number | null;
+  formulaire_code?: string;
+  formulaire_libelle?: string;
 }
 
 export interface WorkflowStudioItem {

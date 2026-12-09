@@ -9,7 +9,10 @@ import {
   DemandesNonTraitees,
   GeoLieu,
   OnboardingFilters,
+  OnboardingFormDefinition,
+  OnboardingFormWorkflowLink,
   OnboardingReferentiels,
+  OnboardingReglages,
   OnboardingTask,
   TaskActionInput,
   WorkflowDefinition,
@@ -59,6 +62,55 @@ export class OnboardingService {
   referentiels() {
     return this.http
       .get<Envelope<OnboardingReferentiels>>(`${this.publicUrl}/referentiels`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  publicForm() {
+    return this.http
+      .get<Envelope<OnboardingFormDefinition>>(`${this.publicUrl}/formulaire`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  getReglages() {
+    return this.http
+      .get<Envelope<OnboardingReglages>>(`${this.onboardingUrl}/reglages`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  saveReglages(body: Partial<OnboardingReglages>) {
+    return this.http
+      .put<Envelope<OnboardingReglages>>(`${this.onboardingUrl}/reglages`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  listForms() {
+    return this.http
+      .get<Envelope<OnboardingFormDefinition[]>>(`${this.onboardingUrl}/formulaires`)
+      .pipe(map((value) => this.unwrap(value) ?? []));
+  }
+
+  getForm(id: number | string) {
+    return this.http
+      .get<Envelope<OnboardingFormDefinition>>(`${this.onboardingUrl}/formulaires/${id}`)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  saveForm(body: Partial<OnboardingFormDefinition> & { schema?: unknown }, id?: number | string) {
+    if (id != null) {
+      return this.http
+        .put<Envelope<OnboardingFormDefinition>>(`${this.onboardingUrl}/formulaires/${id}`, body)
+        .pipe(map((value) => this.unwrap(value)));
+    }
+    return this.http
+      .post<Envelope<OnboardingFormDefinition>>(`${this.onboardingUrl}/formulaires`, body)
+      .pipe(map((value) => this.unwrap(value)));
+  }
+
+  attachFormWorkflows(formId: number | string, workflows: OnboardingFormWorkflowLink[]) {
+    return this.http
+      .put<Envelope<OnboardingFormDefinition>>(`${this.onboardingUrl}/formulaires/${formId}/workflows`, {
+        workflows,
+      })
       .pipe(map((value) => this.unwrap(value)));
   }
 

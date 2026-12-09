@@ -2,6 +2,7 @@ package com.flashops.api.workflow;
 
 import com.flashops.api.onboarding.OnboardingMailService;
 import com.flashops.api.onboarding.OnboardingRepository;
+import com.flashops.api.onboarding.OnboardingSettingsRepository;
 import com.flashops.api.web.dto.OnboardingDtos;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,21 +13,31 @@ import org.springframework.web.server.ResponseStatusException;
 public class WorkflowEngine {
   private final WorkflowRepository workflows;
   private final OnboardingRepository onboarding;
+  private final OnboardingSettingsRepository settings;
 
-  public WorkflowEngine(WorkflowRepository workflows, OnboardingRepository onboarding) {
+  public WorkflowEngine(
+      WorkflowRepository workflows,
+      OnboardingRepository onboarding,
+      OnboardingSettingsRepository settings) {
     this.workflows = workflows;
     this.onboarding = onboarding;
+    this.settings = settings;
   }
 
   @Transactional
   public void submit(long candidatureId) {
     OnboardingDtos.Candidature candidature = onboarding.get(candidatureId, false, true);
-    WorkflowRepository.Version version = workflows.activeVersion("CANDIDATURE_SAG");
+    String workflowCode = settings.principalWorkflowCode();
+    WorkflowRepository.Version version = workflows.activeVersion(workflowCode);
     onboarding.markSubmitted(candidatureId);
     long instanceId =
         workflows.createInstance(version, candidatureId, candidature.reference());
-    WorkflowRepository.Transition transition =
-        workflows.transition(version.id(), version.startNodeId(), "SOUMETTRE");
+    WorkflowRepository.Transition transition;
+    try {
+      transition = workflows.transition(version.id(), version.startNodeId(), "SOUMETTRE");
+    } catch (ResponseStatusException ex) {
+      transition = workflows.firstOutgoing(version.id(), version.startNodeId());
+    }
     workflows.move(instanceId, transition);
     workflows.openTask(instanceId, transition.destinationId());
     workflows.log(instanceId, null, transition, version.startNodeId(), null, null);

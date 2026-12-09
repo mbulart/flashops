@@ -144,6 +144,22 @@ export const routes: Routes = [
         canActivate: [permissionAnyGuard('onboarding.admin', 'workflow.admin')],
       },
       {
+        path: 'onboarding/formulaires',
+        loadComponent: () =>
+          import('./pages/onboarding/onboarding-form-manager.page').then(
+            (m) => m.OnboardingFormManagerPageComponent
+          ),
+        canActivate: [permissionAnyGuard('onboarding.admin', 'workflow.admin')],
+      },
+      {
+        path: 'onboarding/formulaires',
+        loadComponent: () =>
+          import('./pages/onboarding/onboarding-form-manager.page').then(
+            (m) => m.OnboardingFormManagerPageComponent
+          ),
+        canActivate: [permissionAnyGuard('onboarding.admin', 'workflow.admin')],
+      },
+      {
         path: 'parametrages',
         loadComponent: () =>
           import('./pages/parametrages/parametrages-layout.page').then((m) => m.ParametragesLayoutPageComponent),
