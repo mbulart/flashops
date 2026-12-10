@@ -1404,11 +1404,15 @@ function resolveAgencyPinStyle(categorie: string | undefined): {
   const cat = (categorie || '').toUpperCase().replace(/\s+/g, ' ').trim();
   const isCfc = cat.includes('CFC');
   const isSagWu = cat.includes('SAG') && cat.includes('WU');
+  const isBgfi = cat.includes('BGFI');
   if (isCfc) {
     return { useDarkLogo: false, bgColor: '#ffffff' };
   }
   if (isSagWu) {
     return { useDarkLogo: true, bgColor: '#c2410c' };
+  }
+  if (isBgfi) {
+    return { useDarkLogo: true, bgColor: '#15803d' };
   }
   // Bleu marin pour le reste.
   return { useDarkLogo: true, bgColor: '#1e3a5f' };
