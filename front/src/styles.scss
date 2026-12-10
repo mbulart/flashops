@@ -134,6 +134,15 @@ body.geo-map-fs-open app-geo-map .geo-map-shell--fullscreen .geo-map-host {
   max-height: none !important;
 }
 
+body.geo-map-fs-open app-chart-host .chart-host-shell--fullscreen,
+body.geo-map-fs-open app-chart-host .chart-host-shell--fullscreen .chart-host {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
 /*
  * Modal agence ouverte : Leaflet (transform 3d) peut peindre la carte
  * AU-DESSUS d’un dialog fixed sibling — d’où fond gris + seul « Plein écran ».

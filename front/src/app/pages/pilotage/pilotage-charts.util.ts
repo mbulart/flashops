@@ -1,4 +1,12 @@
-import { ChartConfiguration, ChartDataset, TooltipItem } from 'chart.js';
+import {
+  ArcElement,
+  BarElement,
+  Chart,
+  ChartConfiguration,
+  ChartDataset,
+  Plugin,
+  TooltipItem,
+} from 'chart.js';
 import { ThemeMode } from '../../core/services/theme.service';
 import {
   PilotageProductSlice,
@@ -22,6 +30,14 @@ const DONUT_LIGHT = [
   '#fcd34d',
   '#9ca3af',
   '#d97706',
+  '#2563eb',
+  '#059669',
+  '#7c3aed',
+  '#db2777',
+  '#0ea5e9',
+  '#84cc16',
+  '#ea580c',
+  '#64748b',
 ];
 
 const DONUT_DARK = [
@@ -33,9 +49,17 @@ const DONUT_DARK = [
   '#a16207',
   '#854d0e',
   '#713f12',
+  '#38bdf8',
+  '#34d399',
+  '#a78bfa',
+  '#f472b6',
+  '#fb923c',
+  '#f87171',
+  '#94a3b8',
+  '#fbbf24',
 ];
 
-/** Une couleur par barre produit (top 10). */
+/** Palette barres produits (compact + plein écran). */
 const BAR_LIGHT = [
   FLASH_YELLOW,
   FLASH_BLACK,
@@ -47,6 +71,12 @@ const BAR_LIGHT = [
   '#9ca3af',
   '#d97706',
   '#52525b',
+  '#2563eb',
+  '#059669',
+  '#7c3aed',
+  '#db2777',
+  '#0ea5e9',
+  '#84cc16',
 ];
 
 const BAR_DARK = [
@@ -60,6 +90,12 @@ const BAR_DARK = [
   '#854d0e',
   '#713f12',
   '#fbbf24',
+  '#38bdf8',
+  '#34d399',
+  '#a78bfa',
+  '#f472b6',
+  '#fb923c',
+  '#94a3b8',
 ];
 
 /** Courbes produits : contrastées clair / sombre, légende cliquable. */
@@ -72,6 +108,14 @@ const PRODUCT_LINE_LIGHT = [
   '#059669',
   '#ea580c',
   '#db2777',
+  '#0ea5e9',
+  '#84cc16',
+  '#64748b',
+  '#be123c',
+  '#4338ca',
+  '#b45309',
+  '#15803d',
+  '#c026d3',
 ];
 
 const PRODUCT_LINE_DARK = [
@@ -83,7 +127,153 @@ const PRODUCT_LINE_DARK = [
   '#fb923c',
   '#f472b6',
   '#fde047',
+  '#94a3b8',
+  '#4ade80',
+  '#60a5fa',
+  '#fca5a5',
+  '#c4b5fd',
+  '#fdba74',
+  '#f9a8d4',
+  '#e2e8f0',
 ];
+
+/** Options communes des graphiques produits. */
+export type PilotageProductChartOptions = {
+  /**
+   * Nombre max de produits affichés.
+   * `null` / `<= 0` / `Infinity` = tous les produits (plein écran).
+   */
+  limit?: number | null;
+};
+
+function resolveProductLimit(limit: number | null | undefined, fallback: number): number {
+  if (limit === undefined) return fallback;
+  if (limit == null || !Number.isFinite(limit) || limit <= 0) return Number.MAX_SAFE_INTEGER;
+  return Math.floor(limit);
+}
+
+function formatSharePct(value: number, total: number): string {
+  if (!(total > 0) || !Number.isFinite(value)) return '';
+  const pct = (value / total) * 100;
+  if (pct > 0 && pct < 0.5) return '<1%';
+  return `${Math.round(pct)}%`;
+}
+
+function parseCssColor(input: string): { r: number; g: number; b: number } | null {
+  const raw = (input || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('#')) {
+    const hex = raw.slice(1);
+    if (hex.length === 3) {
+      return {
+        r: parseInt(hex[0]! + hex[0]!, 16),
+        g: parseInt(hex[1]! + hex[1]!, 16),
+        b: parseInt(hex[2]! + hex[2]!, 16),
+      };
+    }
+    if (hex.length === 6) {
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+      };
+    }
+  }
+  const m = raw.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (m) {
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) };
+  }
+  return null;
+}
+
+function contrastOn(bg: string): string {
+  const c = parseCssColor(bg);
+  if (!c) return '#111111';
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+  return lum > 0.58 ? '#111111' : '#ffffff';
+}
+
+function datasetColors(chart: Chart, count: number): string[] {
+  const ds = chart.data.datasets[0] as { backgroundColor?: string | string[] } | undefined;
+  const bg = ds?.backgroundColor;
+  if (Array.isArray(bg)) {
+    return Array.from({ length: count }, (_, i) => String(bg[i % bg.length] ?? '#6b7280'));
+  }
+  if (typeof bg === 'string') {
+    return Array.from({ length: count }, () => bg);
+  }
+  return Array.from({ length: count }, () => '#6b7280');
+}
+
+/** Affiche le % dans les parts / barres quand il y a de la place. */
+export const percentProportionPlugin: Plugin = {
+  id: 'percentProportion',
+  afterDatasetsDraw(chart) {
+    const type = String((chart.config as { type?: string }).type || '');
+    if (type !== 'doughnut' && type !== 'pie' && type !== 'bar') return;
+    const data = (chart.data.datasets[0]?.data ?? []).map((v) => Number(v) || 0);
+    if (!data.length) return;
+    const total = data.reduce((s, v) => s + v, 0);
+    if (!(total > 0)) return;
+
+    const ctx = chart.ctx;
+    const colors = datasetColors(chart, data.length);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 11px system-ui, -apple-system, Segoe UI, sans-serif';
+
+    if (type === 'doughnut' || type === 'pie') {
+      const meta = chart.getDatasetMeta(0);
+      meta.data.forEach((el, i) => {
+        const value = data[i] ?? 0;
+        const pct = (value / total) * 100;
+        if (pct < 4) return;
+        const arc = el as ArcElement;
+        const angle = arc.endAngle - arc.startAngle;
+        if (angle < 0.22) return;
+        const mid = (arc.startAngle + arc.endAngle) / 2;
+        const radius = (arc.innerRadius + arc.outerRadius) / 2;
+        const x = arc.x + Math.cos(mid) * radius;
+        const y = arc.y + Math.sin(mid) * radius;
+        const label = formatSharePct(value, total);
+        if (!label) return;
+        ctx.fillStyle = contrastOn(colors[i] ?? '#6b7280');
+        ctx.fillText(label, x, y);
+      });
+    } else {
+      const meta = chart.getDatasetMeta(0);
+      const horizontal = (chart.options as { indexAxis?: string }).indexAxis === 'y';
+      meta.data.forEach((el, i) => {
+        const value = data[i] ?? 0;
+        const pct = (value / total) * 100;
+        if (pct <= 0) return;
+        const bar = el as BarElement;
+        const props = bar.getProps(['x', 'y', 'base'], true);
+        const x = Number(props.x);
+        const y = Number(props.y);
+        const base = Number(props.base);
+        if (![x, y, base].every((n) => Number.isFinite(n))) return;
+        const label = formatSharePct(value, total);
+        if (!label) return;
+        if (horizontal) {
+          const barW = Math.abs(x - base);
+          if (barW < 36) return;
+          const tx = Math.min(x, base) + barW / 2;
+          ctx.fillStyle = contrastOn(colors[i] ?? '#6b7280');
+          ctx.fillText(label, tx, y);
+        } else {
+          const barH = Math.abs(y - base);
+          if (barH < 22) return;
+          const ty = Math.min(y, base) + barH / 2;
+          ctx.fillStyle = contrastOn(colors[i] ?? '#6b7280');
+          ctx.fillText(label, x, ty);
+        }
+      });
+    }
+    ctx.restore();
+  },
+};
 
 export type PilotageSeriesGranularity = 'day' | 'week' | 'month';
 
@@ -360,12 +550,17 @@ function topProductsByMetric(
 export function buildPilotageProductDonut(
   products: PilotageProductSlice[],
   theme: ThemeMode,
-  metric: PilotageProductMetric = 'montant'
+  metric: PilotageProductMetric = 'montant',
+  options?: PilotageProductChartOptions
 ): ChartConfiguration {
-  const top = topProductsByMetric(products, metric, 8);
+  const top = topProductsByMetric(products, metric, resolveProductLimit(options?.limit, 8));
   const labels = top.map((p) => productLabel(p));
   const values = top.map((p) => productMetricValue(p, metric));
+  const total = values.reduce((s, v) => s + v, 0);
   const dark = theme === 'dark';
+  const palette = dark ? DONUT_DARK : DONUT_LIGHT;
+  const colors = top.map((_, i) => palette[i % palette.length]!);
+  const many = top.length > 10;
 
   return {
     type: 'doughnut',
@@ -374,22 +569,59 @@ export function buildPilotageProductDonut(
       datasets: [
         {
           data: values,
-          backgroundColor: dark ? DONUT_DARK : DONUT_LIGHT,
+          backgroundColor: colors,
           borderWidth: 1,
           borderColor: dark ? '#1e1e1e' : '#fff',
         },
       ],
     },
+    plugins: [percentProportionPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: many ? 4 : 8 },
       plugins: {
         legend: {
-          position: 'right',
+          position: many ? 'bottom' : 'right',
           labels: {
             boxWidth: 10,
-            font: { size: 10 },
+            font: { size: many ? 9 : 10 },
             color: dark ? '#f3f4f6' : '#111111',
+            generateLabels(chart) {
+              const ds = chart.data.datasets[0];
+              const chartLabels = chart.data.labels ?? [];
+              const data = (ds?.data ?? []).map((v) => Number(v) || 0);
+              const sum = data.reduce((s, v) => s + v, 0);
+              return chartLabels.map((raw, i) => {
+                const value = data[i] ?? 0;
+                const share = formatSharePct(value, sum);
+                const text = share ? `${String(raw)} (${share})` : String(raw);
+                return {
+                  text,
+                  fillStyle: colors[i] ?? '#6b7280',
+                  strokeStyle: dark ? '#1e1e1e' : '#fff',
+                  lineWidth: 1,
+                  hidden: !chart.getDataVisibility(i),
+                  index: i,
+                  datasetIndex: 0,
+                };
+              });
+            },
+          },
+        },
+        tooltip: {
+          callbacks: {
+            label(item: TooltipItem<'doughnut'>) {
+              const value = Number(item.parsed) || 0;
+              const share = formatSharePct(value, total);
+              const formatted =
+                metric === 'volume'
+                  ? formatNumberFr(value, { maximumFractionDigits: 0 })
+                  : formatNumberFr(value);
+              return share
+                ? `${item.label} : ${formatted} (${share})`
+                : `${item.label} : ${formatted}`;
+            },
           },
         },
       },
@@ -400,33 +632,61 @@ export function buildPilotageProductDonut(
 export function buildPilotageProductBar(
   products: PilotageProductSlice[],
   theme: ThemeMode,
-  metric: PilotageProductMetric = 'montant'
+  metric: PilotageProductMetric = 'montant',
+  options?: PilotageProductChartOptions
 ): ChartConfiguration {
-  const top = topProductsByMetric(products, metric, 10);
+  const top = topProductsByMetric(products, metric, resolveProductLimit(options?.limit, 10));
   const dark = theme === 'dark';
   const palette = dark ? BAR_DARK : BAR_LIGHT;
   const colors = top.map((_, i) => palette[i % palette.length]!);
+  const values = top.map((p) => productMetricValue(p, metric));
+  const total = values.reduce((s, v) => s + v, 0);
   const label = metric === 'volume' ? 'Volume' : 'Montant';
 
   return {
     type: 'bar',
     data: {
-      labels: top.map((p) => productLabel(p)),
+      labels: top.map((p) => {
+        const name = productLabel(p);
+        const value = productMetricValue(p, metric);
+        const share = formatSharePct(value, total);
+        return share ? `${name} (${share})` : name;
+      }),
       datasets: [
         {
           label,
-          data: top.map((p) => productMetricValue(p, metric)),
+          data: values,
           backgroundColor: colors,
           borderColor: dark ? colors.map((c) => c) : colors.map((c) => (c === FLASH_YELLOW ? FLASH_BLACK : c)),
           borderWidth: 1,
         },
       ],
     },
+    plugins: [percentProportionPlugin],
     options: {
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title(items) {
+              const idx = items[0]?.dataIndex ?? 0;
+              return productLabel(top[idx]!);
+            },
+            label(item: TooltipItem<'bar'>) {
+              const value = Number(item.parsed.x) || 0;
+              const share = formatSharePct(value, total);
+              const formatted =
+                metric === 'volume'
+                  ? formatNumberFr(value, { maximumFractionDigits: 0 })
+                  : formatNumberFr(value);
+              return share ? `${label} : ${formatted} (${share})` : `${label} : ${formatted}`;
+            },
+          },
+        },
+      },
       scales: {
         x: {
           grid: { color: dark ? 'rgba(255, 213, 0, 0.08)' : GRID_LIGHT },
@@ -434,7 +694,11 @@ export function buildPilotageProductBar(
         },
         y: {
           grid: { display: false },
-          ticks: { font: { size: 10 }, color: dark ? '#d1d5db' : '#374151' },
+          ticks: {
+            font: { size: top.length > 14 ? 9 : 10 },
+            color: dark ? '#d1d5db' : '#374151',
+            autoSkip: false,
+          },
         },
       },
     },
@@ -442,7 +706,7 @@ export function buildPilotageProductBar(
 }
 
 /**
- * Courbes montant/volume par produit (top 8), style proche de l’évolution globale.
+ * Courbes montant/volume par produit, style proche de l’évolution globale.
  * Légende Chart.js : clic pour activer / désactiver une série.
  */
 export function buildPilotageProductLinesChart(
@@ -450,7 +714,8 @@ export function buildPilotageProductLinesChart(
   devise: string,
   theme: ThemeMode,
   granularity: PilotageSeriesGranularity = 'day',
-  metric: PilotageProductMetric = 'montant'
+  metric: PilotageProductMetric = 'montant',
+  options?: PilotageProductChartOptions
 ): ChartConfiguration | null {
   if (!points.length) return null;
 
@@ -464,9 +729,10 @@ export function buildPilotageProductLinesChart(
       totals.set(p.produitId, { meta: p, value: add });
     }
   }
+  const limit = resolveProductLimit(options?.limit, 8);
   const productIds = [...totals.entries()]
     .sort((a, b) => b[1].value - a[1].value)
-    .slice(0, 8)
+    .slice(0, limit)
     .map(([id]) => id);
   if (!productIds.length) return null;
 

@@ -688,7 +688,12 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   <app-skeleton type="chart" height="18rem" />
                 </div>
               } @else if (activeSeriesChart(); as cfg) {
-                <app-chart-host [config]="cfg" height="18rem" [enableZoom]="seriesGranularity() === 'day'" />
+                <app-chart-host
+                  [config]="cfg"
+                  height="18rem"
+                  [enableZoom]="seriesGranularity() === 'day'"
+                  [allowFullscreen]="true"
+                />
               } @else {
                 <app-empty-state title="Aucune série" message="Pas de données sur cette période." />
               }
@@ -769,7 +774,13 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   <app-skeleton type="donut" height="18rem" />
                 </div>
               } @else if (activeProductChart(); as cfg) {
-                <app-chart-host [config]="cfg" height="18rem" [enableZoom]="productView() === 'lines' && seriesGranularity() === 'day'" />
+                <app-chart-host
+                  [config]="cfg"
+                  height="18rem"
+                  [enableZoom]="productView() === 'lines' && seriesGranularity() === 'day'"
+                  [allowFullscreen]="true"
+                  (fullscreenChange)="productChartFullscreen.set($event)"
+                />
               } @else {
                 <app-empty-state
                   [title]="productView() === 'lines' ? 'Aucune courbe' : 'Aucun produit'"
@@ -1649,6 +1660,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   readonly seriesGranularity = signal<PilotageSeriesGranularity>('day');
   readonly productView = signal<'donut' | 'bar' | 'lines'>('donut');
   readonly productMetric = signal<'montant' | 'volume'>('montant');
+  /** Plein écran produits : affiche tous les produits (plus de top N). */
+  readonly productChartFullscreen = signal(false);
   readonly heatmapMetric = signal<HeatMetric>('value');
   readonly mapMetric = signal<MapMetric>('value');
   readonly zoneActivite = signal<PilotageZoneActivite[]>([]);
@@ -1722,6 +1735,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     const theme = this.theme.mode();
     const view = this.productView();
     const metric = this.productMetric();
+    const showAll = this.productChartFullscreen();
     if (view === 'lines') {
       if (!b?.productTimeseries?.length) return null;
       return buildPilotageProductLinesChart(
@@ -1729,13 +1743,14 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         b.devise,
         theme,
         this.seriesGranularity(),
-        metric
+        metric,
+        { limit: showAll ? null : 8 }
       );
     }
     if (!b?.products?.length) return null;
     return view === 'donut'
-      ? buildPilotageProductDonut(b.products, theme, metric)
-      : buildPilotageProductBar(b.products, theme, metric);
+      ? buildPilotageProductDonut(b.products, theme, metric, { limit: showAll ? null : 8 })
+      : buildPilotageProductBar(b.products, theme, metric, { limit: showAll ? null : 10 });
   });
 
   formatNumberFr = formatNumberFr;
@@ -2605,12 +2620,19 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   productChartSubtitle(): string {
     const view = this.productView();
     const metric = this.productMetric() === 'volume' ? 'volume' : 'montant';
+    const all = this.productChartFullscreen();
     const base =
       view === 'donut'
-        ? `Par ${metric} (top 8)`
+        ? all
+          ? `Par ${metric} — tous les produits`
+          : `Par ${metric} (top 8)`
         : view === 'lines'
-          ? `Évolution ${metric} par produit (top 8) — clic légende pour masquer`
-          : `${metric === 'volume' ? 'Volume' : 'Montant'} — top 10`;
+          ? all
+            ? `Évolution ${metric} — tous les produits — clic légende pour masquer`
+            : `Évolution ${metric} par produit (top 8) — clic légende pour masquer`
+          : all
+            ? `${metric === 'volume' ? 'Volume' : 'Montant'} — tous les produits`
+            : `${metric === 'volume' ? 'Volume' : 'Montant'} — top 10`;
     const sens = this.chartSensOptions().find((e) => e.id === this.chartSens())?.label;
     return sens ? `${base} · ${sens}` : base;
   }
