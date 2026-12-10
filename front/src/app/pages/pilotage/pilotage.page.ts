@@ -1658,8 +1658,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   });
   readonly allGeoAgences = signal<PilotageAgenceGeoPoint[]>([]);
   readonly allGeoReady = signal(false);
-  /** Masque le KPI commission pour les présentations partenaires. */
-  readonly commissionKpiCollapsed = signal(false);
+  /** Masque le KPI commission pour les présentations partenaires (replié par défaut). */
+  readonly commissionKpiCollapsed = signal(true);
 
   readonly agencyMapPoints = computed((): GeoPoint[] => {
     const b = this.bundle();

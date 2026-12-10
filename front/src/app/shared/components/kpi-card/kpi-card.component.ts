@@ -30,7 +30,6 @@ import { SkeletonComponent } from '../skeleton/skeleton.component';
           }
         </span>
         @if (collapsible && collapsed) {
-          <span class="kpi-card-value kpi-card-value--masked">Masqué</span>
           <span class="kpi-card-hint">Cliquer pour afficher</span>
         } @else if (loading) {
           <app-skeleton type="text" width="72%" height="1.35rem" />
@@ -131,11 +130,6 @@ import { SkeletonComponent } from '../skeleton/skeleton.component';
     }
     .kpi-card--collapsed {
       opacity: 0.92;
-    }
-    .kpi-card-value--masked {
-      letter-spacing: 0.04em;
-      color: #6b7280;
-      font-style: italic;
     }
   `,
 })
