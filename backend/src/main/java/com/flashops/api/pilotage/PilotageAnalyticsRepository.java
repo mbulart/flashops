@@ -849,7 +849,8 @@ public class PilotageAnalyticsRepository {
                      d.latitude,
                      d.longitude,
                      0::bigint AS nb,
-                     0::numeric AS montant
+                     0::numeric AS montant,
+                     coalesce(nullif(btrim(d.categorie), ''), '') AS categorie
               FROM pilotage.dim_agence AS d
               WHERE d.agence_id <> 0
                 AND coalesce(d.contrat_statut, 'actif') <> 'resilie'
@@ -976,7 +977,7 @@ public class PilotageAnalyticsRepository {
              AND g.agence_id <> 0
              AND d.latitude IS NOT NULL AND d.longitude IS NOT NULL
              AND d.latitude <> 0 AND d.longitude <> 0
-             GROUP BY g.agence_id, d.code_agence, d.nom, d.latitude, d.longitude
+             GROUP BY g.agence_id, d.code_agence, d.nom, d.latitude, d.longitude, d.categorie
             """;
     var sql =
         """
@@ -986,7 +987,8 @@ public class PilotageAnalyticsRepository {
                d.latitude,
                d.longitude,
                coalesce(sum(g.nb), 0)::bigint AS nb,
-               coalesce(sum(g.montant), 0) AS montant
+               coalesce(sum(g.montant), 0) AS montant,
+               coalesce(nullif(btrim(d.categorie), ''), '') AS categorie
         """
             + grouped
             + """
@@ -1029,7 +1031,9 @@ public class PilotageAnalyticsRepository {
             + ag
             + ".latitude, "
             + ag
-            + ".longitude";
+            + ".longitude, "
+            + ag
+            + ".categorie";
     var sql =
         "SELECT f.agence_id,"
             + " coalesce(nullif(btrim("
@@ -1045,7 +1049,10 @@ public class PilotageAnalyticsRepository {
             + ag
             + ".longitude,"
             + " count(*)::bigint AS nb,"
-            + " coalesce(sum(f.montant), 0) AS montant"
+            + " coalesce(sum(f.montant), 0) AS montant,"
+            + " coalesce(nullif(btrim("
+            + ag
+            + ".categorie), ''), '') AS categorie"
             + grouped
             + " ORDER BY sum(f.montant) DESC, count(*) DESC LIMIT ?";
     var args = new ArrayList<>(scoped.args());
@@ -1056,6 +1063,12 @@ public class PilotageAnalyticsRepository {
   private AgenceGeoRow mapAgenceGeo(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
     Double lat = coord(rs, "latitude");
     Double lng = coord(rs, "longitude");
+    String categorie = "";
+    try {
+      categorie = rs.getString("categorie");
+    } catch (java.sql.SQLException ignored) {
+      categorie = "";
+    }
     return new AgenceGeoRow(
         rs.getInt("agence_id"),
         rs.getString("code_agence"),
@@ -1063,7 +1076,8 @@ public class PilotageAnalyticsRepository {
         lat == null ? 0d : lat,
         lng == null ? 0d : lng,
         rs.getLong("nb"),
-        rs.getBigDecimal("montant"));
+        rs.getBigDecimal("montant"),
+        categorie == null ? "" : categorie);
   }
 
   /** Bundle / export : LIMIT seul, sans count (peut aller jusqu’à 5 000). */
@@ -2415,7 +2429,8 @@ public class PilotageAnalyticsRepository {
       double latitude,
       double longitude,
       long nb,
-      BigDecimal montant) {}
+      BigDecimal montant,
+      String categorie) {}
 
   public record CouloirRankRow(String code, String label, long nb, BigDecimal montant) {}
 

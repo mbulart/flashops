@@ -28,6 +28,8 @@ export interface AgenceAdmin {
   derniere_transaction: string | null;
   /** Nouveau | Actif | Inactif */
   statut_activite: 'Nouveau' | 'Actif' | 'Inactif' | string;
+  /** Jours depuis la dernière transaction ; null = aucune tx connue. */
+  jours_inactivite?: number | null;
 }
 
 export interface AgenceAdminPage {

@@ -465,6 +465,7 @@ export interface PilotageAgenceGeoPoint {
   longitude: number;
   volume: number;
   montant: number;
+  categorie?: string;
 }
 
 export interface PilotageBundle {

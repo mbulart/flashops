@@ -101,7 +101,11 @@ public class AgenceAdminRepository {
           + """
                )
              END
-             AS statut_activite
+             AS statut_activite,
+             CASE
+               WHEN last_tx.derniere_tx IS NULL THEN NULL
+               ELSE (CURRENT_DATE - last_tx.derniere_tx::date)
+             END AS jours_inactivite
       FROM pilotage.dim_agence AS d
       LEFT JOIN pilotage.dim_region AS rg ON rg.region_id = d.region_id
       LEFT JOIN pilotage.dim_zone AS zn ON zn.zone_id = d.zone_id
@@ -599,7 +603,8 @@ public class AgenceAdminRepository {
         rs.getString("groupe_sag"),
         rs.getString("premiere_transaction"),
         rs.getString("derniere_transaction"),
-        rs.getString("statut_activite"));
+        rs.getString("statut_activite"),
+        (Integer) rs.getObject("jours_inactivite"));
   }
 
   private static boolean notBlank(String v) {

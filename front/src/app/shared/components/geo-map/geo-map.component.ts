@@ -415,8 +415,10 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() points: GeoPoint[] = [];
   @Input() height = '22rem';
   @Input() staticPin = false;
-  /** Favicon / logo pour le pin unique (fiche agence). */
+  /** Favicon / logo pour le pin unique (fiche agence) et CFC. */
   @Input() pinIconUrl = '';
+  /** Logo dark (SAG WU + autres catégories). */
+  @Input() pinIconDarkUrl = '';
   /** Libellé sous le pin. */
   @Input() pinLabel = '';
   /** Masque plein écran / badge provider (fiche encadrée). */
@@ -576,6 +578,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       changes['ringColor'] ||
       changes['showActivity'] ||
       changes['pinIconUrl'] ||
+      changes['pinIconDarkUrl'] ||
       changes['pinLabel']
     ) {
       this.zone.runOutsideAngular(() => this.renderPoints(false));
@@ -1014,7 +1017,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private renderPoints(force: boolean): void {
     if (this.destroyed) return;
     const pts = (this.points || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-    const fingerprint = `${this.engine()}|${this.staticPin ? 1 : 0}|${this.pinIconUrl}|${this.pinLabel}|${this.activityMetric}|${this.presenceMode ? 1 : 0}|${this.ringColor}|${this.showActivity ? 1 : 0}|${pts
+    const fingerprint = `${this.engine()}|${this.staticPin ? 1 : 0}|${this.pinIconUrl}|${this.pinIconDarkUrl}|${this.pinLabel}|${this.activityMetric}|${this.presenceMode ? 1 : 0}|${this.ringColor}|${this.showActivity ? 1 : 0}|${pts
       .map((p) => {
         const act = pointActivity(p, this.activityMetric);
         return `${p.agency_id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}:${Math.round(act)}:${p.presence ?? ''}`;
@@ -1218,39 +1221,44 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private brandPinFor(point: GeoPoint, ringColor: string, missing = false): BrandPinSpec | null {
-    if (!this.pinIconUrl) return null;
+    if (!this.pinIconUrl && !this.pinIconDarkUrl) return null;
+    const style = resolveAgencyPinStyle(point.categorie);
+    const darkUrl = this.pinIconDarkUrl || this.pinIconUrl;
+    const lightUrl = this.pinIconUrl || this.pinIconDarkUrl;
     if (this.staticPin) {
       const label = (this.pinLabel || point.label || point.code || '').trim();
       const width = 176;
       const height = label ? 78 : 42;
       return {
-        url: this.pinIconUrl,
+        url: lightUrl,
         label,
         width,
         height,
         anchorX: width / 2,
         anchorY: 21,
         ringColor,
+        bgColor: '#ffffff',
         compact: false,
         missing: false,
       };
     }
-    // Multi-agences : logo compact, contour chauffé min→max.
+    const url = style.useDarkLogo ? darkUrl : lightUrl;
     return {
-      url: this.pinIconUrl,
+      url,
       label: '',
       width: 36,
       height: 36,
       anchorX: 18,
       anchorY: 18,
-      ringColor,
+      ringColor: style.ringColor || ringColor,
+      bgColor: style.bgColor,
       compact: true,
       missing,
     };
   }
 
   private getBrandDivIcon(spec: BrandPinSpec): L.DivIcon {
-    const key = `brand:${spec.url}:${spec.label}:${spec.width}x${spec.height}:${spec.ringColor}:${spec.compact}:${spec.missing ? 1 : 0}`;
+    const key = `brand:${spec.url}:${spec.label}:${spec.width}x${spec.height}:${spec.ringColor}:${spec.bgColor}:${spec.compact}:${spec.missing ? 1 : 0}`;
     let icon = this.hexIconCache.get(key);
     if (!icon) {
       const compactClass = spec.compact ? ' geo-brand-pin--compact' : '';
@@ -1261,7 +1269,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         iconAnchor: [spec.anchorX, spec.anchorY],
         html:
           `<div class="geo-brand-pin${compactClass}${missingClass}">` +
-          `<div class="geo-brand-pin__mark" style="border-color:${escapeHtml(spec.ringColor)}">` +
+          `<div class="geo-brand-pin__mark" style="border-color:${escapeHtml(spec.ringColor)};background:${escapeHtml(spec.bgColor)}">` +
           `<img src="${escapeHtml(spec.url)}" alt="" /></div>` +
           (spec.label ? `<div class="geo-brand-pin__label">${escapeHtml(spec.label)}</div>` : '') +
           `</div>`,
@@ -1383,9 +1391,27 @@ type BrandPinSpec = {
   anchorX: number;
   anchorY: number;
   ringColor: string;
+  bgColor: string;
   compact: boolean;
   missing: boolean;
 };
+
+function resolveAgencyPinStyle(categorie: string | undefined): {
+  useDarkLogo: boolean;
+  bgColor: string;
+  ringColor: string;
+} {
+  const cat = (categorie || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const isCfc = cat.includes('CFC');
+  const isSagWu = cat.includes('SAG') && cat.includes('WU');
+  if (isCfc) {
+    return { useDarkLogo: false, bgColor: '#ffffff', ringColor: '' };
+  }
+  if (isSagWu) {
+    return { useDarkLogo: true, bgColor: '#c2410c', ringColor: '#9a3412' };
+  }
+  return { useDarkLogo: true, bgColor: '#374151', ringColor: '#1f2937' };
+}
 
 function pointActivity(p: GeoPoint, metric: HeatMetric): number {
   return metric === 'volume' ? p.tx_count || 0 : p.volume || 0;

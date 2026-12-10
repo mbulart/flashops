@@ -141,7 +141,8 @@ public class PilotageAnalyticsService {
                         r.latitude(),
                         r.longitude(),
                         r.nb(),
-                        r.montant()))
+                        r.montant(),
+                        r.categorie()))
             .toList();
 
     boolean couloirIgnored = false;
@@ -192,7 +193,8 @@ public class PilotageAnalyticsService {
                     r.latitude(),
                     r.longitude(),
                     r.nb(),
-                    r.montant()))
+                    r.montant(),
+                    r.categorie()))
         .toList();
   }
 

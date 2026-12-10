@@ -535,7 +535,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
             @if (bundleLoading()) {
               <app-kpi-card label="Volume" icon="bi bi-activity" [loading]="true" />
               <app-kpi-card label="Montant" icon="bi bi-cash-stack" [loading]="true" />
-              <app-kpi-card label="Commission" icon="bi bi-percent" [loading]="true" />
+              <app-kpi-card label="Commission distribuée" icon="bi bi-percent" [collapsible]="true" [loading]="true" />
               <app-kpi-card label="Ticket moyen" icon="bi bi-receipt" [loading]="true" />
               <app-kpi-card label="Succès" icon="bi bi-check2-circle" variant="secondary" [loading]="true" />
               <app-kpi-card label="MoM montant" icon="bi bi-graph-up-arrow" [loading]="true" />
@@ -557,8 +557,11 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
               />
               @if (hasSagWuCommission(b)) {
                 <app-kpi-card
-                  label="Commission"
+                  label="Commission distribuée"
                   icon="bi bi-percent"
+                  [collapsible]="true"
+                  [collapsed]="commissionKpiCollapsed()"
+                  (collapsedChange)="commissionKpiCollapsed.set($event)"
                   [value]="formatPilotageMontant(b.kpis.commission, b.devise)"
                   [valueTitle]="formatValeurFr(b.kpis.commission, b.devise)"
                   [loading]="false"
@@ -875,6 +878,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   [activityMetric]="mapHeatMetric()"
                   [presenceMode]="mapMetric() === 'presence'"
                   [pinIconUrl]="exportFavicon()"
+                  [pinIconDarkUrl]="exportLogoDark()"
                   height="100%"
                   (agencyClick)="openAgencyById($event)"
                 />
@@ -1654,6 +1658,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   });
   readonly allGeoAgences = signal<PilotageAgenceGeoPoint[]>([]);
   readonly allGeoReady = signal(false);
+  /** Masque le KPI commission pour les présentations partenaires. */
+  readonly commissionKpiCollapsed = signal(false);
 
   readonly agencyMapPoints = computed((): GeoPoint[] => {
     const b = this.bundle();
@@ -1673,6 +1679,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
             tx_count: hit?.volume ?? 0,
             volume: hit?.montant ?? 0,
             currency: devise,
+            categorie: hit?.categorie || g.categorie || '',
             presence: hit ? ('present' as const) : ('missing' as const),
           };
         });
@@ -1689,6 +1696,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
         tx_count: g.volume,
         volume: g.montant,
         currency: devise,
+        categorie: g.categorie || '',
       }));
   });
 
@@ -1824,7 +1832,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   draftProduitIds: number[] = [];
   draftEcran = '';
   draftStatutIds: number[] = [];
-  draftContrat: 'actif' | 'tous' | 'resilie' = 'actif';
+  draftContrat: 'actif' | 'tous' | 'resilie' = 'tous';
   draftCategorieIds: number[] = [];
   draftAgenceIds: number[] = [];
   draftAgentIds: number[] = [];
@@ -2609,6 +2617,11 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   exportFavicon(): string {
     return this.appSettings.settings().favicon || '/branding/logo-light1.png';
+  }
+
+  exportLogoDark(): string {
+    const s = this.appSettings.settings();
+    return s.logo_dark || s.favicon || '/branding/logo-dark1.png';
   }
 
   agencyCodeLine(row: { nom: string; codeAgence: string; posId: string }): string {
@@ -3714,7 +3727,9 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     const statuts = q.getAll('statut').filter((value) => PILOTAGE_STATUT_OPTIONS.some((option) => option.value === value));
     if (statuts.length) this.draftStatutIds = statuts.map((value) => pilotageStatutOptionId(value));
     const contrat = (q.get('contrat') || '').trim();
-    if (contrat === 'tous' || contrat === 'resilie') this.draftContrat = contrat;
+    if (contrat === 'actif' || contrat === 'resilie' || contrat === 'tous') {
+      this.draftContrat = contrat;
+    }
     const categories = q.getAll('categorie').map((value) => value.trim()).filter(Boolean);
     if (categories.length) this.draftCategorieIds = categories.map((value) => pilotageCategoryOptionId(value));
     this.draftAgenceIds = queryInts(q.getAll('agence_id'));
@@ -3748,7 +3763,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     if (this.draftModePaiement) params = params.set('mode', this.draftModePaiement);
     if (this.draftSousProduit) params = params.set('sous', this.draftSousProduit);
     for (const statut of this.resolveDraftStatuts()) params = params.append('statut', statut);
-    if (this.draftContrat !== 'actif') params = params.set('contrat', this.draftContrat);
+    if (this.draftContrat !== 'tous') params = params.set('contrat', this.draftContrat);
     for (const categorie of this.resolveDraftCategories()) params = params.append('categorie', categorie);
     for (const id of this.draftAgenceIds) params = params.append('agence_id', String(id));
     for (const id of this.draftAgentIds) params = params.append('agent_id', String(id));

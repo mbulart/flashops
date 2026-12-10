@@ -657,6 +657,7 @@ function normalizeAgenceGeo(raw: PilotageAgenceGeoPoint): PilotageAgenceGeoPoint
     longitude: Number(row.longitude ?? 0),
     volume: Number(row.volume ?? 0),
     montant: Number(row.montant ?? 0),
+    categorie: row.categorie ?? '',
   };
 }
 

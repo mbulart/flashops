@@ -229,7 +229,8 @@ public final class PilotageDtos {
       double latitude,
       double longitude,
       long volume,
-      java.math.BigDecimal montant) {}
+      java.math.BigDecimal montant,
+      String categorie) {}
 
   public record BundleResponse(
       String from,

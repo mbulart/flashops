@@ -334,6 +334,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 <th>Réseau</th>
                 <th>Localisation</th>
                 <th>Statut</th>
+                <th>Temps d'inactivité</th>
                 <th>1ʳᵉ tx</th>
                 <th>Dernière tx</th>
                 <th>Durée tx</th>
@@ -343,7 +344,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
             </thead>
             <tbody>
               @for (row of rows(); track row.agenceId) {
-                <tr>
+                <tr [class.agences-row--inactive-alert]="isInactiviteAlert(row)">
                   <td>
                     <button type="button" class="agences-name-btn" (click)="openAgencyFiche(row)">
                       <span class="agences-cell-primary">{{ row.nom || '—' }}</span>
@@ -381,6 +382,15 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     <span class="badge rounded-pill agence-statut" [class]="statutBadgeClass(row.statut_activite)">
                       {{ row.statut_activite || 'Inactif' }}
                     </span>
+                  </td>
+                  <td>
+                    @if (isInactiviteAlert(row)) {
+                      <span class="badge rounded-pill agence-inactivite" [class]="inactiviteBadgeClass(row)">
+                        {{ formatInactivite(row) }}
+                      </span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
                   </td>
                   <td class="text-nowrap">{{ formatJour(row.premiere_transaction) }}</td>
                   <td class="text-nowrap">{{ formatJour(row.derniere_transaction) }}</td>
@@ -424,7 +434,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="11" class="text-center text-muted py-3">
+                  <td colspan="12" class="text-center text-muted py-3">
                     Aucune agence pour ces filtres.
                   </td>
                 </tr>
@@ -676,6 +686,31 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       background: #fff4c2;
       color: #6b5600;
     }
+    .agences-row--inactive-alert {
+      background: rgba(254, 226, 226, 0.55);
+    }
+    .agences-row--inactive-alert:hover {
+      background: rgba(254, 202, 202, 0.7);
+    }
+    .agence-inactivite {
+      font-weight: 650;
+      font-size: 0.68rem;
+      letter-spacing: 0.01em;
+      padding: 0.18em 0.55em;
+      line-height: 1.2;
+    }
+    .agence-inactivite--warn {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+    .agence-inactivite--fort {
+      background: #fed7aa;
+      color: #9a3412;
+    }
+    .agence-inactivite--critique {
+      background: #fecaca;
+      color: #b91c1c;
+    }
   `,
 })
 export class AgencesPageComponent implements OnInit {
@@ -903,6 +938,37 @@ export class AgencesPageComponent implements OnInit {
     return 'agence-statut--inactif';
   }
 
+  /** Sans transaction depuis ≥ 1 jour (ou jamais). */
+  isInactiviteAlert(row: AgenceAdmin): boolean {
+    const j = row.jours_inactivite;
+    if (j == null) return !row.derniere_transaction;
+    return Number(j) >= 1;
+  }
+
+  inactiviteBadgeClass(row: AgenceAdmin): string {
+    const j = row.jours_inactivite;
+    if (j == null) return 'agence-inactivite--critique';
+    if (Number(j) >= 90) return 'agence-inactivite--critique';
+    if (Number(j) >= 30) return 'agence-inactivite--fort';
+    return 'agence-inactivite--warn';
+  }
+
+  formatInactivite(row: AgenceAdmin): string {
+    const j = row.jours_inactivite;
+    if (j == null) return row.derniere_transaction ? '—' : 'Sans activité';
+    const n = Number(j);
+    if (!Number.isFinite(n) || n < 1) return '—';
+    if (n < 30) return `${n} j`;
+    if (n < 365) {
+      const m = Math.floor(n / 30);
+      const r = n % 30;
+      return r ? `${m} mois ${r} j` : `${m} mois`;
+    }
+    const y = Math.floor(n / 365);
+    const m = Math.floor((n % 365) / 30);
+    return m ? `${y} an${y > 1 ? 's' : ''} ${m} mois` : `${y} an${y > 1 ? 's' : ''}`;
+  }
+
   openCreate(): void {
     this.editingId.set(null);
     this.editingAgency.set(null);
@@ -1049,6 +1115,8 @@ export class AgencesPageComponent implements OnInit {
                 key: 'statut_activite',
                 badgeColors: { ...this.statutActiviteBadgeColors },
               },
+              { label: 'jours_inactivite', key: 'jours_inactivite' },
+              { label: 'temps_inactivite', key: 'temps_inactivite' },
               { label: 'groupe_sag', key: 'groupe_sag' },
               { label: 'agence_mere_id', key: 'parentAgenceId' },
               { label: 'agence_mere_code', key: 'mere_code' },
@@ -1059,6 +1127,8 @@ export class AgencesPageComponent implements OnInit {
               statut_activite: r.statut_activite || 'Inactif',
               duree_transactions: this.formatTxDuree(r),
               duree_jours: this.txDureeJours(r) ?? '',
+              jours_inactivite: r.jours_inactivite ?? '',
+              temps_inactivite: this.formatInactivite(r),
             })),
           },
         ],

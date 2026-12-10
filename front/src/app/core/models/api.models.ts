@@ -619,6 +619,8 @@ export interface GeoPoint {
   tx_count: number;
   volume: number;
   currency: string;
+  /** Catégorie agence (CFC, SAG WU, …) pour le style de pin. */
+  categorie?: string;
   /** Carte présence : vert si dans le résultat, rouge si sans opération. */
   presence?: 'present' | 'missing';
 }

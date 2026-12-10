@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SkeletonComponent } from '../skeleton/skeleton.component';
 
@@ -7,13 +7,32 @@ import { SkeletonComponent } from '../skeleton/skeleton.component';
   standalone: true,
   imports: [CommonModule, SkeletonComponent],
   template: `
-    <div class="kpi-card">
+    <div
+      class="kpi-card"
+      [class.kpi-card--collapsible]="collapsible"
+      [class.kpi-card--collapsed]="collapsible && collapsed"
+      [attr.role]="collapsible ? 'button' : null"
+      [attr.tabindex]="collapsible ? 0 : null"
+      [attr.aria-expanded]="collapsible ? !collapsed : null"
+      [attr.title]="collapsible ? (collapsed ? 'Afficher la commission' : 'Masquer la commission') : null"
+      (click)="onCardClick($event)"
+      (keydown.enter)="onCardKey($event)"
+      (keydown.space)="onCardKey($event)"
+    >
       <div class="kpi-card-icon" [ngClass]="'text-' + variant">
-        <i [class]="icon"></i>
+        <i [class]="collapsed && collapsible ? 'bi bi-eye-slash' : icon"></i>
       </div>
       <div class="kpi-card-content">
-        <span class="kpi-card-label">{{ label }}</span>
-        @if (loading) {
+        <span class="kpi-card-label">
+          {{ label }}
+          @if (collapsible) {
+            <i class="bi kpi-card-chevron" [class.bi-chevron-up]="!collapsed" [class.bi-chevron-down]="collapsed" aria-hidden="true"></i>
+          }
+        </span>
+        @if (collapsible && collapsed) {
+          <span class="kpi-card-value kpi-card-value--masked">Masqué</span>
+          <span class="kpi-card-hint">Cliquer pour afficher</span>
+        } @else if (loading) {
           <app-skeleton type="text" width="72%" height="1.35rem" />
         } @else if (growthDetail) {
           <span class="kpi-card-value" [attr.title]="valueTitle || null">{{ value }}</span>
@@ -96,6 +115,29 @@ import { SkeletonComponent } from '../skeleton/skeleton.component';
       </div>
     </div>
   `,
+  styles: `
+    .kpi-card--collapsible {
+      cursor: pointer;
+      user-select: none;
+    }
+    .kpi-card--collapsible:focus-visible {
+      outline: 2px solid #ffd500;
+      outline-offset: 2px;
+    }
+    .kpi-card-chevron {
+      margin-left: 0.35rem;
+      font-size: 0.75em;
+      opacity: 0.7;
+    }
+    .kpi-card--collapsed {
+      opacity: 0.92;
+    }
+    .kpi-card-value--masked {
+      letter-spacing: 0.04em;
+      color: #6b7280;
+      font-style: italic;
+    }
+  `,
 })
 export class KpiCardComponent {
   @Input({ required: true }) label!: string;
@@ -117,6 +159,10 @@ export class KpiCardComponent {
   @Input() icon = 'bi bi-graph-up';
   @Input() variant: 'primary' | 'secondary' | 'muted' = 'primary';
   @Input() loading = false;
+  /** Présentations partenaires : masque la valeur au clic. */
+  @Input() collapsible = false;
+  @Input() collapsed = false;
+  @Output() collapsedChange = new EventEmitter<boolean>();
 
   get amountsLine(): string {
     return [this.referenceLabel, this.ecartLabel].filter(Boolean).join(' · ');
@@ -124,5 +170,19 @@ export class KpiCardComponent {
 
   get metaLine(): string {
     return [this.amountsLine, this.hint].filter(Boolean).join(' · ');
+  }
+
+  onCardClick(ev: Event): void {
+    if (!this.collapsible) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.collapsedChange.emit(!this.collapsed);
+  }
+
+  onCardKey(ev: Event): void {
+    if (!this.collapsible) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.collapsedChange.emit(!this.collapsed);
   }
 }

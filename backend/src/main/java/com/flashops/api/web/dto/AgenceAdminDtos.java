@@ -39,7 +39,9 @@ public final class AgenceAdminDtos {
       @JsonProperty("premiere_transaction") String premiereTransaction,
       @JsonProperty("derniere_transaction") String derniereTransaction,
       /** Nouveau | Actif | Inactif */
-      @JsonProperty("statut_activite") String statutActivite) {}
+      @JsonProperty("statut_activite") String statutActivite,
+      /** Jours depuis la dernière tx ; null si aucune activité connue. */
+      @JsonProperty("jours_inactivite") Integer joursInactivite) {}
 
   public record AgenceAdminPage(
       long total, int page, int size, List<AgenceAdminRow> items) {}
