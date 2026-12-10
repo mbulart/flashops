@@ -291,7 +291,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   Agences par mois
                 </span>
                 <span class="agences-export-collapse__item-desc">
-                  Une feuille Excel par mois, totaux volume / montant (année en cours).
+                  Une feuille Excel par mois, totaux volume / valeur (année en cours).
                 </span>
               </button>
               <button
@@ -306,7 +306,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   Agences × produits par mois
                 </span>
                 <span class="agences-export-collapse__item-desc">
-                  Une feuille par mois : agence, produit (Envoi/Retrait), volume et montant.
+                  Une feuille par mois : agence, produit (Envoi/Retrait), volume et valeur.
                 </span>
               </button>
             </div>

@@ -69,7 +69,7 @@ import { formatValeurFr } from '../../shared/utils/format.utils';
               </dl>
             </section>
             <section class="tx-block">
-              <h3>Montants</h3>
+              <h3>Valeurs</h3>
               <dl class="tx-grid">
                 @for (row of moneyRows(d); track row.label) {
                   <div class="tx-kv">
@@ -284,10 +284,10 @@ export class TransactionDetailModalComponent implements OnChanges {
   moneyRows(d: PilotageTransactionDetail) {
     const cur = d.devise || 'USD';
     return [
-      { label: `Montant (${cur})`, value: this.money(d.montant, cur) },
-      { label: 'Montant total', value: this.money(d.montant_total, cur) },
-      { label: 'Montant caisse', value: this.money(d.montant_caisse, cur) },
-      { label: 'Montant payé', value: this.money(d.montant_paye, cur) },
+      { label: `Valeur (${cur})`, value: this.money(d.montant, cur) },
+      { label: 'Valeur totale', value: this.money(d.montant_total, cur) },
+      { label: 'Valeur caisse', value: this.money(d.montant_caisse, cur) },
+      { label: 'Valeur payée', value: this.money(d.montant_paye, cur) },
       { label: 'Frais', value: this.money(d.frais, cur) },
       { label: 'Taxes', value: this.money(d.taxes, cur) },
       { label: 'Marge', value: this.money(d.marge, cur) },

@@ -329,7 +329,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   <strong class="tx-total__value">{{ formatNumberFr(txPage()!.total) }}</strong>
                 </div>
                 <div class="tx-total">
-                  <span class="tx-total__label">Montant total</span>
+                  <span class="tx-total__label">Valeur totale</span>
                   <strong class="tx-total__value">{{ formatValeurFr(txPage()!.montantTotal, appliedDevise) }}</strong>
                 </div>
                 <div class="tx-total">
@@ -359,7 +359,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                       <th>{{ partyToLabel() }}</th>
                       <th>ID</th>
                       <th>Statut</th>
-                      <th class="num">Montant</th>
+                      <th class="num">Valeur</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1487,7 +1487,7 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     this.draftSousProduit = (this.criteria.sousProduit || '').trim();
     this.appliedSousProduit = this.draftSousProduit;
     const wantedStatuts = new Set(this.criteria.statutUniformes || []);
-    // Sans statut au dashboard : Succès par défaut (montants / volume métier, pas En attente/Echouée).
+    // Sans statut au dashboard : Succès par défaut (valeurs / volume métier, pas En attente/Echouée).
     if (!wantedStatuts.size) {
       wantedStatuts.add('Succès');
     }

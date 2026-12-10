@@ -85,7 +85,7 @@ export interface PilotageScopeAgenciesTarget {
                     <th style="width: 3rem">#</th>
                     <th>Agence</th>
                     <th class="text-end">Volume</th>
-                    <th class="text-end">Montant</th>
+                    <th class="text-end">Valeur</th>
                     @if (showCommission) {
                       <th class="text-end">Commission</th>
                     }

@@ -112,7 +112,7 @@ import { formatAgencyLabel } from '../../utils/format.utils';
                           <th>Compte</th>
                         }
                         <th>Produit</th>
-                        <th class="text-end">Montant</th>
+                        <th class="text-end">Valeur</th>
                         <th class="text-end">ID</th>
                       </tr>
                     </thead>

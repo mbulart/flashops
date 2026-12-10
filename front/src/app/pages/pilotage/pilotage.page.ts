@@ -534,12 +534,12 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
           <div class="pilotage-kpi-grid">
             @if (bundleLoading()) {
               <app-kpi-card label="Volume" icon="bi bi-activity" [loading]="true" />
-              <app-kpi-card label="Montant" icon="bi bi-cash-stack" [loading]="true" />
+              <app-kpi-card label="Valeur" icon="bi bi-cash-stack" [loading]="true" />
               <app-kpi-card label="Commission distribuée" icon="bi bi-percent" [collapsible]="true" [loading]="true" />
               <app-kpi-card label="Ticket moyen" icon="bi bi-receipt" [loading]="true" />
               <app-kpi-card label="Succès" icon="bi bi-check2-circle" variant="secondary" [loading]="true" />
-              <app-kpi-card label="MoM montant" icon="bi bi-graph-up-arrow" [loading]="true" />
-              <app-kpi-card label="YoY montant" icon="bi bi-calendar-range" [loading]="true" />
+              <app-kpi-card label="MoM valeur" icon="bi bi-graph-up-arrow" [loading]="true" />
+              <app-kpi-card label="YoY valeur" icon="bi bi-calendar-range" [loading]="true" />
             } @else if (bundle(); as b) {
               <app-kpi-card
                 label="Volume"
@@ -549,7 +549,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 [loading]="false"
               />
               <app-kpi-card
-                label="Montant"
+                label="Valeur"
                 icon="bi bi-cash-stack"
                 [value]="formatPilotageMontant(b.kpis.montant, b.devise)"
                 [valueTitle]="formatValeurFr(b.kpis.montant, b.devise)"
@@ -583,7 +583,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 [loading]="false"
               />
               <app-kpi-card
-                label="MoM montant"
+                label="MoM valeur"
                 icon="bi bi-graph-up-arrow"
                 [growthDetail]="true"
                 [value]="formatPilotageMontant(b.kpis.montant, b.devise)"
@@ -597,7 +597,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 [loading]="false"
               />
               <app-kpi-card
-                label="YoY montant"
+                label="YoY valeur"
                 icon="bi bi-calendar-range"
                 [growthDetail]="true"
                 [value]="formatPilotageMontant(b.kpis.montant, b.devise)"
@@ -658,7 +658,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     [disabled]="bundleLoading()"
                     (click)="toggleSeriesMontant()"
                   >
-                    Montant
+                    Valeur
                   </button>
                   <button
                     type="button"
@@ -710,7 +710,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     [disabled]="bundleLoading()"
                     (click)="productMetric.set('montant')"
                   >
-                    Montant
+                    Valeur
                   </button>
                   <button
                     type="button"
@@ -800,7 +800,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     [disabled]="bundleLoading()"
                     (click)="heatmapMetric.set('value')"
                   >
-                    Montant
+                    Valeur
                   </button>
                   <button
                     type="button"
@@ -839,7 +839,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     [disabled]="bundleLoading()"
                     (click)="mapMetric.set('value')"
                   >
-                    Montant
+                    Valeur
                   </button>
                   <button
                     type="button"
@@ -933,7 +933,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     [class.btn-outline-secondary]="agencyTri() !== 'montant'"
                     (click)="setAgencyTri('montant')"
                   >
-                    Montant
+                    Valeur
                   </button>
                   <button
                     type="button"
@@ -1040,7 +1040,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                             Agences × produits par mois
                           </span>
                           <span class="pilotage-export-collapse__item-desc">
-                            Une feuille par mois : agence, produit, volume et montant.
+                            Une feuille par mois : agence, produit, volume et valeur.
                           </span>
                         </button>
                       }
@@ -1122,7 +1122,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                         <th style="width: 3rem">#</th>
                         <th>Agence</th>
                         <th class="text-end">Volume</th>
-                        <th class="text-end">Montant</th>
+                        <th class="text-end">Valeur</th>
                         @if (hasSagWuCommission(bundle())) {
                           <th class="text-end">Commission</th>
                         }
@@ -1193,7 +1193,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                         <th style="width: 3rem">#</th>
                         <th>Corridor</th>
                         <th class="text-end">Requêtes</th>
-                        <th class="text-end">Montant</th>
+                        <th class="text-end">Valeur</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1256,7 +1256,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                         <th style="width: 3rem">#</th>
                         <th>{{ geoRankColumnLabel() }}</th>
                         <th class="text-end">Volume</th>
-                        <th class="text-end">Montant</th>
+                        <th class="text-end">Valeur</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2595,8 +2595,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   seriesChartTitle(): string {
     const montant = this.seriesShowMontant();
     const volume = this.seriesShowVolume();
-    if (montant && volume) return 'Évolution — montant & volume';
-    if (montant) return 'Évolution — montant';
+    if (montant && volume) return 'Évolution — valeur & volume';
+    if (montant) return 'Évolution — valeur';
     if (volume) return 'Évolution — volume';
     return 'Évolution';
   }
@@ -2619,20 +2619,20 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   productChartSubtitle(): string {
     const view = this.productView();
-    const metric = this.productMetric() === 'volume' ? 'volume' : 'montant';
+    const metricLabel = this.productMetric() === 'volume' ? 'volume' : 'valeur';
     const all = this.productChartFullscreen();
     const base =
       view === 'donut'
         ? all
-          ? `Par ${metric} — tous les produits`
-          : `Par ${metric} (top 8)`
+          ? `Par ${metricLabel} — tous les produits`
+          : `Par ${metricLabel} (top 8)`
         : view === 'lines'
           ? all
-            ? `Évolution ${metric} — tous les produits — clic légende pour masquer`
-            : `Évolution ${metric} par produit (top 8) — clic légende pour masquer`
+            ? `Évolution ${metricLabel} — tous les produits — clic légende pour masquer`
+            : `Évolution ${metricLabel} par produit (top 8) — clic légende pour masquer`
           : all
-            ? `${metric === 'volume' ? 'Volume' : 'Montant'} — tous les produits`
-            : `${metric === 'volume' ? 'Volume' : 'Montant'} — top 10`;
+            ? `${metricLabel === 'volume' ? 'Volume' : 'Valeur'} — tous les produits`
+            : `${metricLabel === 'volume' ? 'Volume' : 'Valeur'} — top 10`;
     const sens = this.chartSensOptions().find((e) => e.id === this.chartSens())?.label;
     return sens ? `${base} · ${sens}` : base;
   }
@@ -2945,7 +2945,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   }
 
   geoRankSubtitle(): string {
-    const triLabel = this.agencyTri() === 'volume' ? 'Volume' : 'Montant';
+    const triLabel = this.agencyTri() === 'volume' ? 'Volume' : 'Valeur';
     const total = this.geoRankTotal();
     const unit =
       this.rankingPane() === 'regions'
@@ -3000,7 +3000,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   }
 
   agencySubtitle(): string {
-    const triLabel = this.agencyTri() === 'volume' ? 'Volume' : 'Montant';
+    const triLabel = this.agencyTri() === 'volume' ? 'Volume' : 'Valeur';
     const total = this.agencyTotal();
     if (!total) return triLabel;
     const sens = this.agencyOrder() === 'top' ? 'meilleures en tête' : 'plus faibles en tête';
@@ -3157,7 +3157,7 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     return parts.join(' · ');
   }
 
-  /** Montant court, sans devise : 32,42 M, 413 k. */
+  /** Valeur courte, sans devise : 32,42 M, 413 k. */
   private compactMontant(amount: number): string {
     const abs = Math.abs(amount);
     let body: string;

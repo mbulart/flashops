@@ -92,7 +92,7 @@ function writeAgencesSheet(
     'Région',
     'Zone',
     'Volume',
-    'Montant',
+    'Valeur',
     'Commission',
     'Commission FCN',
     'Commission agent',
@@ -161,7 +161,7 @@ function writeTransactionsSheet(
     'Téléphone',
     'Téléphone expéditeur',
     'Date',
-    'Montant',
+    'Valeur',
     'Statut',
   ];
   const headerRow = 7;
@@ -255,18 +255,18 @@ async function writeAnalysesSheet(
   const k = input.bundle.kpis;
   const kpis: Array<[string, string | number]> = [
     ['Volume', k.volume],
-    ['Montant', k.montant],
+    ['Valeur', k.montant],
     ['Commission', k.commission ?? 0],
     ['Commission FCN', k.commissionFcn ?? 0],
     ['Commission agent', k.commissionAgent ?? 0],
     ['Commission FCN agent', k.commissionFcnAgent ?? 0],
     ['Ticket moyen', k.ticketMoyen],
     ['Succès', k.volumeSucces],
-    ['MoM montant', k.momMontantPct == null ? (k.momStatut === 'nouveau' ? 'Nouveau' : k.momStatut === 'insuffisant' ? 'Données insuffisantes' : '—') : k.momMontantPct / 100],
+    ['MoM valeur', k.momMontantPct == null ? (k.momStatut === 'nouveau' ? 'Nouveau' : k.momStatut === 'insuffisant' ? 'Données insuffisantes' : '—') : k.momMontantPct / 100],
     ['MoM référence', k.momReference ?? '—'],
     ['MoM écart', k.momEcart ?? '—'],
     ['MoM période', k.momPeriode || '—'],
-    ['YoY montant', k.yoyMontantPct == null ? (k.yoyStatut === 'nouveau' ? 'Nouveau' : k.yoyStatut === 'insuffisant' ? 'Données insuffisantes' : '—') : k.yoyMontantPct / 100],
+    ['YoY valeur', k.yoyMontantPct == null ? (k.yoyStatut === 'nouveau' ? 'Nouveau' : k.yoyStatut === 'insuffisant' ? 'Données insuffisantes' : '—') : k.yoyMontantPct / 100],
     ['YoY référence', k.yoyReference ?? '—'],
     ['YoY écart', k.yoyEcart ?? '—'],
     ['YoY période', k.yoyPeriode || '—'],
@@ -278,14 +278,14 @@ async function writeAnalysesSheet(
     styleBody(excelRow.getCell(1), index);
     styleBody(excelRow.getCell(2), index);
     if (
-      kpi[0] === 'Montant' ||
+      kpi[0] === 'Valeur' ||
       kpi[0] === 'Ticket moyen' ||
       kpi[0].startsWith('Commission')
     ) {
       excelRow.getCell(2).numFmt = '#,##0.00';
     }
     if (kpi[0] === 'Volume' || kpi[0] === 'Succès') excelRow.getCell(2).numFmt = '#,##0';
-    if (kpi[0] === 'MoM montant' || kpi[0] === 'YoY montant') {
+    if (kpi[0] === 'MoM valeur' || kpi[0] === 'YoY valeur') {
       if (typeof kpi[1] === 'number') excelRow.getCell(2).numFmt = '+0.0%;-0.0%;0%';
     }
     if (kpi[0] === 'MoM référence' || kpi[0] === 'MoM écart' || kpi[0] === 'YoY référence' || kpi[0] === 'YoY écart') {
@@ -304,7 +304,7 @@ async function writeAnalysesSheet(
       labels: series.map((point) => point.jour),
       datasets: [
         {
-          label: `Montant ${input.bundle.devise}`,
+          label: `Valeur ${input.bundle.devise}`,
           data: series.map((point) => Number(point.montant) || 0),
           borderColor: '#111111',
           backgroundColor: 'rgba(255, 213, 0, 0.35)',
@@ -316,7 +316,7 @@ async function writeAnalysesSheet(
     },
     options: { animation: false, responsive: false, plugins: { legend: { display: false } } },
   });
-  ws.getRow(row).getCell(1).value = 'Évolution du montant';
+  ws.getRow(row).getCell(1).value = 'Évolution de la valeur';
   ws.getRow(row).getCell(1).font = { name: 'Calibri', bold: true, size: 13 };
   row += 1;
   const seriesImage = workbook.addImage({ base64: seriesPng, extension: 'png' });
@@ -330,7 +330,7 @@ async function writeAnalysesSheet(
       labels: products.map((product) => product.produit || product.module),
       datasets: [
         {
-          label: 'Montant',
+          label: 'Valeur',
           data: products.map((product) => Number(product.montant) || 0),
           backgroundColor: '#FFD500',
           borderColor: '#111111',
@@ -352,7 +352,7 @@ async function writeAnalysesSheet(
   ws.addImage(productImage, { tl: { col: 0, row: row - 1 }, ext: { width: 720, height: 300 } });
   row += 17;
 
-  writeHeader(ws, row, ['Produit', 'Volume', 'Montant']);
+  writeHeader(ws, row, ['Produit', 'Volume', 'Valeur']);
   products.forEach((product, index) => {
     const excelRow = ws.getRow(row + 1 + index);
     const values = [

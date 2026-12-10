@@ -146,7 +146,7 @@ const DOMAINES: PilotageDomaine[] = ['transfert', 'monnaie', 'service'];
           <div class="bonus-kpi__value">{{ res.totals.nb_groupes }}</div>
         </div>
         <div class="bonus-kpi">
-          <div class="bonus-kpi__label">Montant transactions</div>
+          <div class="bonus-kpi__label">Valeur transactions</div>
           <div class="bonus-kpi__value">{{ money(res.totals.montant_total) }}</div>
         </div>
         <div class="bonus-kpi">
@@ -174,9 +174,9 @@ const DOMAINES: PilotageDomaine[] = ['transfert', 'monnaie', 'service'];
                 <th>Groupe SAG</th>
                 <th>Règle</th>
                 <th class="text-end">Envoi nb</th>
-                <th class="text-end">Envoi montant</th>
+                <th class="text-end">Envoi valeur</th>
                 <th class="text-end">Retrait nb</th>
-                <th class="text-end">Retrait montant</th>
+                <th class="text-end">Retrait valeur</th>
                 <th class="text-end">Bonus 0,15%</th>
                 <th class="text-end">Bonus 10% com</th>
                 <th class="text-end">Total</th>
@@ -237,7 +237,7 @@ const DOMAINES: PilotageDomaine[] = ['transfert', 'monnaie', 'service'];
                 <th>POS / FP</th>
                 <th class="text-end">Envoi</th>
                 <th class="text-end">Retrait</th>
-                <th class="text-end">Montant</th>
+                <th class="text-end">Valeur</th>
                 <th class="text-end">Bonus</th>
               </tr>
             </thead>

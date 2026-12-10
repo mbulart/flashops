@@ -125,7 +125,7 @@ export function formatNumberFr(n: number, options?: Intl.NumberFormatOptions): s
     .replace(/[\u202F\u00A0\u2009]/g, THOUSANDS_SEP);
 }
 
-/** Montant espacé (milliers) + devise. Les ID ne passent pas par ici. */
+/** Valeur espacée (milliers) + devise. Les ID ne passent pas par ici. */
 export function formatValeurFr(amount: number, currency?: string | null): string {
   const cur = String(currency || 'USD').trim().toUpperCase() || 'USD';
   const abs = Math.abs(amount);

@@ -353,7 +353,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                 <th>Expéditeur</th>
                 <th>Bénéficiaire</th>
                 <th>Statut</th>
-                <th class="text-end">Montant</th>
+                <th class="text-end">Valeur</th>
               </tr>
             </thead>
             <tbody>

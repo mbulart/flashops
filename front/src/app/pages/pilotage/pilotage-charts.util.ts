@@ -389,7 +389,7 @@ export function buildPilotageSeriesChart(
   const datasets: ChartDataset<'line'>[] = [];
   if (showMontant) {
     datasets.push({
-      label: `Montant (${devise})`,
+      label: `Valeur (${devise})`,
       data: series.map((p) => Number(p.montant) || 0),
       borderColor: montantBorder,
       backgroundColor: montantFill,
@@ -455,7 +455,7 @@ export function buildPilotageSeriesChart(
               if (item.dataset.yAxisID === 'y1') {
                 return `Volume : ${formatNumberFr(Math.round(raw), { maximumFractionDigits: 0 })}`;
               }
-              return `Montant : ${formatValeurFr(raw, devise)}`;
+              return `Valeur : ${formatValeurFr(raw, devise)}`;
             },
             afterBody() {
               if (visibility.volume && !volumeAvailable) {
@@ -495,7 +495,7 @@ export function buildPilotageSeriesChart(
           },
           title: {
             display: showMontant,
-            text: `Montant (${devise})`,
+            text: `Valeur (${devise})`,
             color: tickColor,
             font: { size: 10, weight: 500 },
           },
@@ -641,7 +641,7 @@ export function buildPilotageProductBar(
   const colors = top.map((_, i) => palette[i % palette.length]!);
   const values = top.map((p) => productMetricValue(p, metric));
   const total = values.reduce((s, v) => s + v, 0);
-  const label = metric === 'volume' ? 'Volume' : 'Montant';
+  const label = metric === 'volume' ? 'Volume' : 'Valeur';
 
   return {
     type: 'bar',
@@ -764,7 +764,7 @@ export function buildPilotageProductLinesChart(
   const gridColor = dark ? 'rgba(255, 213, 0, 0.08)' : GRID_LIGHT;
   const tickColor = dark ? '#d1d5db' : '#374151';
   const pointRadius = keys.length > 45 ? 0 : keys.length > 20 ? 1 : 2;
-  const axisTitle = metric === 'volume' ? 'Volume' : `Montant (${devise})`;
+  const axisTitle = metric === 'volume' ? 'Volume' : `Valeur (${devise})`;
 
   const datasets: ChartDataset<'line'>[] = productIds.map((id, i) => {
     const meta = totals.get(id)!.meta;

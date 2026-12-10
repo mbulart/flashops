@@ -439,9 +439,9 @@ interface SoldeSeuilRow {
                       <th class="text-end">Conso. J-2</th>
                       <th class="text-end">Moyenne</th>
                       <th class="text-end">Solde</th>
-                      <th class="text-end">Montant proposé</th>
-                      <th class="text-end">Montant validé</th>
-                      <th class="text-end">Montant payé</th>
+                      <th class="text-end">Valeur proposée</th>
+                      <th class="text-end">Valeur validée</th>
+                      <th class="text-end">Valeur payée</th>
                       <th style="min-width: 12rem">Situation de la recharge</th>
                       @if (canEditContent() || canDeleteLigneProduit()) {
                         <th></th>
@@ -609,7 +609,7 @@ interface SoldeSeuilRow {
                       </select>
                     </div>
                     <div class="col-md-2">
-                      <label class="form-label form-label-sm">Montant</label>
+                      <label class="form-label form-label-sm">Valeur</label>
                       <input type="number" class="form-control form-control-sm" [(ngModel)]="payMontant" step="0.01" />
                     </div>
                     <div class="col-md-2">
@@ -640,7 +640,7 @@ interface SoldeSeuilRow {
                         <th>Date</th>
                         <th>Ligne</th>
                         <th>Mode</th>
-                        <th class="text-end">Montant</th>
+                        <th class="text-end">Valeur</th>
                         <th>Référence</th>
                         @if (canDeletePaiement()) {
                           <th class="text-end" style="width: 3rem"></th>
@@ -1498,7 +1498,7 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
 
   async ajouterPaiement(): Promise<void> {
     if (!this.payLigneId || this.payMontant == null || this.payMontant <= 0) {
-      this.toast.error('Ligne et montant requis');
+      this.toast.error('Ligne et valeur requise');
       return;
     }
     const line = this.lignes().find((l) => l.id === this.payLigneId);
@@ -1645,7 +1645,7 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
               { key: 'id', label: 'id' },
               { key: 'ligne_id', label: 'ligne_id' },
               { key: 'date_paiement', label: 'date_paiement' },
-              { key: 'montant', label: 'montant' },
+              { key: 'montant', label: 'valeur' },
               { key: 'devise', label: 'devise' },
               { key: 'mode_paiement', label: 'mode_paiement' },
               { key: 'reference_paiement', label: 'reference' },
@@ -1674,7 +1674,7 @@ export class ApprovisionnementVasPageComponent implements OnInit, OnDestroy {
               { key: 'demande', label: 'Demande' },
               { key: 'date_paiement', label: 'Date' },
               { key: 'ligne_id', label: 'Ligne' },
-              { key: 'montant', label: 'Montant' },
+              { key: 'montant', label: 'Valeur' },
               { key: 'devise', label: 'Devise' },
               { key: 'mode_paiement', label: 'Mode' },
               { key: 'reference_paiement', label: 'Référence' },

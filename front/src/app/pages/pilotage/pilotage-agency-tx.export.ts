@@ -57,7 +57,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     'Expéditeur',
     'Bénéficiaire',
     'Statut',
-    `Montant (${input.devise})`,
+    `Valeur (${input.devise})`,
   ];
   const headerRow = ws.getRow(7);
   headerRow.height = 22;

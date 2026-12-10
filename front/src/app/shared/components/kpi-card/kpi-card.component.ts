@@ -140,13 +140,13 @@ export class KpiCardComponent {
   @Input() valueTitle = '';
   /** MoM / YoY : le pourcentage devient la valeur principale colorée. */
   @Input() growthMetric = false;
-  /** MoM / YoY : montant courant, badge, référence, écart et période. */
+  /** MoM / YoY : valeur courante, badge, référence, écart et période. */
   @Input() growthDetail = false;
   @Input() statut = '';
   @Input() referenceLabel = '';
   @Input() ecartLabel = '';
   @Input() hint = '';
-  /** Infobulle du détail (montants exacts). */
+  /** Infobulle du détail (valeurs exacts). */
   @Input() metaTitle = '';
   @Input() delta: number | null = null;
   @Input() deltaHint = '';
