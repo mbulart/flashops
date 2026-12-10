@@ -287,7 +287,7 @@ type MapEngine = 'google' | 'leaflet';
         align-items: center;
         gap: 0.35rem;
         pointer-events: none;
-        filter: none;
+        filter: drop-shadow(0 1px 2px rgba(17, 17, 17, 0.12));
       }
       :host ::ng-deep .geo-brand-pin__mark {
         width: 2.35rem;
@@ -298,7 +298,7 @@ type MapEngine = 'google' | 'leaflet';
         display: grid;
         place-items: center;
         overflow: hidden;
-        box-shadow: none;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
       }
       :host ::ng-deep .geo-brand-pin--compact .geo-brand-pin__mark {
         width: 2rem;
@@ -1250,7 +1250,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       height: 36,
       anchorX: 18,
       anchorY: 18,
-      ringColor: style.ringColor || ringColor,
+      // Contour = même règle partout (chaleur / présence / ringColor).
+      ringColor,
       bgColor: style.bgColor,
       compact: true,
       missing,
@@ -1399,18 +1400,18 @@ type BrandPinSpec = {
 function resolveAgencyPinStyle(categorie: string | undefined): {
   useDarkLogo: boolean;
   bgColor: string;
-  ringColor: string;
 } {
   const cat = (categorie || '').toUpperCase().replace(/\s+/g, ' ').trim();
   const isCfc = cat.includes('CFC');
   const isSagWu = cat.includes('SAG') && cat.includes('WU');
   if (isCfc) {
-    return { useDarkLogo: false, bgColor: '#ffffff', ringColor: '' };
+    return { useDarkLogo: false, bgColor: '#ffffff' };
   }
   if (isSagWu) {
-    return { useDarkLogo: true, bgColor: '#c2410c', ringColor: '#9a3412' };
+    return { useDarkLogo: true, bgColor: '#c2410c' };
   }
-  return { useDarkLogo: true, bgColor: '#38bdf8', ringColor: '#0ea5e9' };
+  // Bleu marin pour le reste.
+  return { useDarkLogo: true, bgColor: '#1e3a5f' };
 }
 
 function pointActivity(p: GeoPoint, metric: HeatMetric): number {
