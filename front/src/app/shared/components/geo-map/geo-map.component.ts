@@ -1402,19 +1402,56 @@ function resolveAgencyPinStyle(categorie: string | undefined): {
   bgColor: string;
 } {
   const cat = (categorie || '').toUpperCase().replace(/\s+/g, ' ').trim();
-  const isCfc = cat.includes('CFC');
-  const isSagWu = cat.includes('SAG') && cat.includes('WU');
-  const isBgfi = cat.includes('BGFI');
-  if (isCfc) {
+  // CFC : blanc + logo clair.
+  if (cat.includes('CFC')) {
     return { useDarkLogo: false, bgColor: '#ffffff' };
   }
-  if (isSagWu) {
-    return { useDarkLogo: true, bgColor: '#c2410c' };
+  // SAG WU : orange vif.
+  if (cat.includes('SAG') && cat.includes('WU')) {
+    return { useDarkLogo: true, bgColor: '#ea580c' };
   }
-  if (isBgfi) {
-    return { useDarkLogo: true, bgColor: '#15803d' };
+  // Franchise BGFI : vert.
+  if (cat.includes('BGFI')) {
+    return { useDarkLogo: true, bgColor: '#16a34a' };
   }
-  // Bleu marin pour le reste.
+  // POINT : violet.
+  if (cat === 'POINT' || cat.startsWith('POINT ')) {
+    return { useDarkLogo: true, bgColor: '#7c3aed' };
+  }
+  // X1 Flash User : bleu clair.
+  if (cat.includes('X1') || cat.includes('FLASH USER')) {
+    return { useDarkLogo: true, bgColor: '#38bdf8' };
+  }
+  // X3 Flash POS : indigo.
+  if (cat.includes('X3') || cat.includes('FLASH POS')) {
+    return { useDarkLogo: true, bgColor: '#4f46e5' };
+  }
+  // X2 / X4 / X5 Flash Pro / Merchants / Fan : turquoise.
+  if (
+    cat.includes('X2') ||
+    cat.includes('X4') ||
+    cat.includes('X5') ||
+    cat.includes('FLASH PRO') ||
+    cat.includes('FLASH MERCHANT') ||
+    cat.includes('FLASH FAN')
+  ) {
+    return { useDarkLogo: true, bgColor: '#0d9488' };
+  }
+  // NEW MIND / freelances / RZ : ambre.
+  if (
+    cat.includes('NEW MIND') ||
+    cat.includes('FREELENCER') ||
+    cat.includes('FREELANCER') ||
+    cat.includes('RZJ') ||
+    cat.startsWith('RZ')
+  ) {
+    return { useDarkLogo: true, bgColor: '#d97706' };
+  }
+  // Agrégateurs Momo / VAS : rose.
+  if (cat.includes('AGGREGATEUR') || cat.includes('AGRÉGATEUR') || cat.includes('AGREGATEUR')) {
+    return { useDarkLogo: true, bgColor: '#db2777' };
+  }
+  // Défaut : bleu marin.
   return { useDarkLogo: true, bgColor: '#1e3a5f' };
 }
 
