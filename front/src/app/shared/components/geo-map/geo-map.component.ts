@@ -287,7 +287,7 @@ type MapEngine = 'google' | 'leaflet';
         align-items: center;
         gap: 0.35rem;
         pointer-events: none;
-        filter: drop-shadow(0 6px 14px rgba(17, 17, 17, 0.18));
+        filter: none;
       }
       :host ::ng-deep .geo-brand-pin__mark {
         width: 2.35rem;
@@ -298,7 +298,7 @@ type MapEngine = 'google' | 'leaflet';
         display: grid;
         place-items: center;
         overflow: hidden;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        box-shadow: none;
       }
       :host ::ng-deep .geo-brand-pin--compact .geo-brand-pin__mark {
         width: 2rem;
@@ -1020,7 +1020,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     const fingerprint = `${this.engine()}|${this.staticPin ? 1 : 0}|${this.pinIconUrl}|${this.pinIconDarkUrl}|${this.pinLabel}|${this.activityMetric}|${this.presenceMode ? 1 : 0}|${this.ringColor}|${this.showActivity ? 1 : 0}|${pts
       .map((p) => {
         const act = pointActivity(p, this.activityMetric);
-        return `${p.agency_id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}:${Math.round(act)}:${p.presence ?? ''}`;
+        return `${p.agency_id}:${p.lat.toFixed(5)}:${p.lng.toFixed(5)}:${Math.round(act)}:${p.presence ?? ''}:${p.categorie ?? ''}`;
       })
       .join(';')}`;
     if (!force && fingerprint === this.lastFingerprint) {
@@ -1410,7 +1410,7 @@ function resolveAgencyPinStyle(categorie: string | undefined): {
   if (isSagWu) {
     return { useDarkLogo: true, bgColor: '#c2410c', ringColor: '#9a3412' };
   }
-  return { useDarkLogo: true, bgColor: '#374151', ringColor: '#1f2937' };
+  return { useDarkLogo: true, bgColor: '#38bdf8', ringColor: '#0ea5e9' };
 }
 
 function pointActivity(p: GeoPoint, metric: HeatMetric): number {
