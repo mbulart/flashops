@@ -37,6 +37,8 @@ import {
   PilotageTransactionDetail,
   PilotageTransactionListItem,
   PilotageTransactionsPage,
+  PilotageLiveMapTransaction,
+  PilotageLiveMapTransactions,
   PilotageZoneActivite,
 } from '../models/pilotage.models';
 import { RuntimeConfigService } from './runtime-config.service';
@@ -71,6 +73,24 @@ export class PilotageService {
             montant: Number(row.montant ?? 0),
           }))
         )
+      );
+  }
+
+  /** Opérations des N dernières minutes (ASC) pour le feed live carte provinces. */
+  loadLiveMapTransactions(criteria: PilotageCriteria, minutes = 5) {
+    const params = this.criteriaParams(criteria).set('minutes', String(minutes));
+    return this.http
+      .get<{
+        data: {
+          server_time?: string;
+          serverTime?: string;
+          minutes?: number;
+          items?: Array<Record<string, unknown>>;
+        };
+      }>(`${this.baseUrl}/map/live-transactions`, { params })
+      .pipe(
+        timeout(8000),
+        map((r) => normalizeLiveMapTransactions(r.data, minutes))
       );
   }
 
@@ -641,6 +661,44 @@ function normalizeBundle(raw: PilotageBundle, domaines: PilotageDomaine[]): Pilo
       (g) => normalizeAgenceGeo(g)
     ),
     couloirIgnored: Boolean(raw.couloirIgnored),
+  };
+}
+
+function normalizeLiveMapTransactions(
+  raw:
+    | {
+        server_time?: string;
+        serverTime?: string;
+        minutes?: number;
+        items?: Array<Record<string, unknown>>;
+      }
+    | null
+    | undefined,
+  fallbackMinutes: number
+): PilotageLiveMapTransactions {
+  const items = (raw?.items ?? []).map((row): PilotageLiveMapTransaction => {
+    const lat = Number(row['latitude']);
+    const lng = Number(row['longitude']);
+    return {
+      operationId: Number(row['operationId'] ?? row['operation_id'] ?? 0),
+      dateOperation: String(row['dateOperation'] ?? row['date_operation'] ?? ''),
+      tsEpoch: Number(row['tsEpoch'] ?? row['ts_epoch'] ?? 0),
+      agenceId: Number(row['agenceId'] ?? row['agence_id'] ?? 0),
+      codeAgence: String(row['codeAgence'] ?? row['code_agence'] ?? ''),
+      agenceNom: String(row['agenceNom'] ?? row['agence_nom'] ?? ''),
+      latitude: Number.isFinite(lat) && lat !== 0 ? lat : null,
+      longitude: Number.isFinite(lng) && lng !== 0 ? lng : null,
+      produit: String(row['produit'] ?? ''),
+      ecran: String(row['ecran'] ?? ''),
+      typeOperation: String(row['typeOperation'] ?? row['type_operation'] ?? ''),
+      expediteur: String(row['expediteur'] ?? ''),
+      beneficiaire: String(row['beneficiaire'] ?? ''),
+    };
+  });
+  return {
+    serverTime: String(raw?.serverTime ?? raw?.server_time ?? ''),
+    minutes: Number(raw?.minutes ?? fallbackMinutes) || fallbackMinutes,
+    items,
   };
 }
 

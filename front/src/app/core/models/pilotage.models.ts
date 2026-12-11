@@ -14,6 +14,30 @@ export interface PilotageZoneActivite {
   montant: number;
 }
 
+/** Feed live carte provinces (sans montant). */
+export interface PilotageLiveMapTransaction {
+  operationId: number;
+  dateOperation: string;
+  /** Epoch secondes (horloge BDD). */
+  tsEpoch: number;
+  agenceId: number;
+  codeAgence: string;
+  agenceNom: string;
+  latitude: number | null;
+  longitude: number | null;
+  produit: string;
+  ecran: string;
+  typeOperation: string;
+  expediteur: string;
+  beneficiaire: string;
+}
+
+export interface PilotageLiveMapTransactions {
+  serverTime: string;
+  minutes: number;
+  items: PilotageLiveMapTransaction[];
+}
+
 export interface PilotageMeta {
   domaines: PilotageDomaineOption[];
   devises: string[];

@@ -878,6 +878,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   [zones]="zoneActivite()"
                   metric="value"
                   [devise]="provinceDevise()"
+                  [criteria]="criteria()"
                 />
               } @else if (bundleLoading() || (mapMetric() === 'presence' && !allGeoReady())) {
                 <div class="pilotage-section-skeleton">

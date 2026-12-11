@@ -744,6 +744,78 @@ public class PilotageAnalyticsRepository {
     return new TransactionsPage(total, safePage, safeSize, moyenne, montantTotal, rows);
   }
 
+  /**
+   * Flux carte provinces : opérations des {@code minutes} dernières minutes, avec coords agence.
+   * Tri ASC pour rejouer les écarts de temps côté front.
+   */
+  public List<LiveMapTransactionRow> loadLiveMapTransactions(
+      PilotageBundleQuery q, int minutes, int limit) {
+    int safeMinutes = Math.min(Math.max(minutes, 1), 60);
+    int safeLimit = Math.min(Math.max(limit, 1), 3_000);
+    var scoped = PilotageSqlScope.buildLignes(jdbc, q);
+    String scope =
+        scoped.fromAndWhere()
+            + " AND f.agence_id <> 0"
+            + " AND f.date_operation IS NOT NULL"
+            + " AND f.date_operation >= (now() - make_interval(mins => ?))"
+            + " AND ag.latitude IS NOT NULL AND ag.longitude IS NOT NULL"
+            + " AND ag.latitude <> 0 AND ag.longitude <> 0";
+    var args = new ArrayList<>(scoped.args());
+    args.add(safeMinutes);
+    var sql =
+        """
+        SELECT f.operation_id,
+               to_char(f.date_operation, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS date_operation,
+               extract(epoch FROM f.date_operation) AS ts_epoch,
+               f.agence_id,
+               coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
+               coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
+               ag.latitude,
+               ag.longitude,
+               coalesce(nullif(btrim(p.produit), ''), '') AS produit,
+               coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
+               coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
+               coalesce(
+                 nullif(btrim(f.expediteur), ''),
+                 nullif(btrim(f.telephone_expediteur), ''),
+                 ''
+               ) AS expediteur,
+               coalesce(
+                 nullif(btrim(f.beneficiaire), ''),
+                 nullif(btrim(f.telephone), ''),
+                 ''
+               ) AS beneficiaire
+        """
+            + scope.replace(
+                " FROM pilotage.fait_operation AS f",
+                " FROM pilotage.fait_operation AS f"
+                    + " LEFT JOIN pilotage.dim_type_operation AS typ"
+                    + " ON typ.type_operation_id = f.type_operation_id")
+            + """
+             ORDER BY f.date_operation ASC NULLS LAST, f.operation_id ASC
+             LIMIT ?
+            """;
+    args.add(safeLimit);
+    return jdbc.query(
+        sql,
+        (rs, rowNum) ->
+            new LiveMapTransactionRow(
+                rs.getLong("operation_id"),
+                nullToEmpty(rs.getString("date_operation")),
+                rs.getDouble("ts_epoch"),
+                rs.getInt("agence_id"),
+                nullToEmpty(rs.getString("code_agence")),
+                nullToEmpty(rs.getString("agence_nom")),
+                coord(rs, "latitude"),
+                coord(rs, "longitude"),
+                nullToEmpty(rs.getString("produit")),
+                nullToEmpty(rs.getString("ecran")),
+                nullToEmpty(rs.getString("type_operation")),
+                nullToEmpty(rs.getString("expediteur")),
+                nullToEmpty(rs.getString("beneficiaire"))),
+        args.toArray());
+  }
+
   public Optional<TransactionDetailRow> loadTransactionDetail(
       long operationId, List<Integer> restrictAgenceIds) {
     if (operationId <= 0) {
@@ -2419,6 +2491,21 @@ public class PilotageAnalyticsRepository {
       BigDecimal commissionFcn,
       BigDecimal commissionAgent,
       BigDecimal commissionFcnAgent) {}
+
+  public record LiveMapTransactionRow(
+      long operationId,
+      String dateOperation,
+      double tsEpoch,
+      int agenceId,
+      String codeAgence,
+      String agenceNom,
+      Double latitude,
+      Double longitude,
+      String produit,
+      String ecran,
+      String typeOperation,
+      String expediteur,
+      String beneficiaire) {}
 
   public record ZoneActiviteRow(String code, String ville, long nb, BigDecimal montant) {}
 

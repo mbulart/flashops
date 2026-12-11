@@ -222,6 +222,27 @@ public final class PilotageDtos {
   public record ZoneActivite(
       String code, long volume, java.math.BigDecimal montant) {}
 
+  /** Transaction récente pour le feed live carte provinces (sans montant). */
+  public record LiveMapTransaction(
+      long operationId,
+      @JsonProperty("date_operation") String dateOperation,
+      @JsonProperty("ts_epoch") double tsEpoch,
+      int agenceId,
+      @JsonProperty("code_agence") String codeAgence,
+      @JsonProperty("agence_nom") String agenceNom,
+      Double latitude,
+      Double longitude,
+      String produit,
+      String ecran,
+      @JsonProperty("type_operation") String typeOperation,
+      String expediteur,
+      String beneficiaire) {}
+
+  public record LiveMapTransactionsResponse(
+      @JsonProperty("server_time") String serverTime,
+      @JsonProperty("minutes") int minutes,
+      java.util.List<LiveMapTransaction> items) {}
+
   public record AgenceGeoPoint(
       int agenceId,
       @JsonProperty("code_agence") String codeAgence,

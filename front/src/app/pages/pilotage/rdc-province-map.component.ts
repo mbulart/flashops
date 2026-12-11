@@ -15,7 +15,13 @@ import {
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import * as L from 'leaflet';
-import { PilotageZoneActivite } from '../../core/models/pilotage.models';
+import { Subscription } from 'rxjs';
+import {
+  PilotageCriteria,
+  PilotageLiveMapTransaction,
+  PilotageZoneActivite,
+} from '../../core/models/pilotage.models';
+import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity, mapHeatColor, mapHeatStrokeColor } from '../../shared/utils/heat-scale.utils';
 
@@ -70,6 +76,39 @@ let africaCache: Promise<GeoJson> | null = null;
       </div>
       @if (fullscreen()) {
         <div class="rdc-fs-hint">Touchez Réduire pour quitter</div>
+        <aside class="rdc-live" aria-label="Transactions en direct">
+          <header class="rdc-live__head">
+            <span class="rdc-live__dot" aria-hidden="true"></span>
+            <div>
+              <strong>Live · 5 min</strong>
+              <p>Rejeu des écarts réels (sans montant)</p>
+            </div>
+          </header>
+          @if (!liveFeed().length) {
+            <div class="rdc-live__empty">{{ liveStatus() }}</div>
+          } @else {
+            <ul class="rdc-live__list">
+              @for (tx of liveFeed(); track tx.operationId) {
+                <li class="rdc-live__item">
+                  <div class="rdc-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                  <div class="rdc-live__meta">
+                    <span>{{ tx.produit || '—' }}</span>
+                    @if (tx.ecran) {
+                      <span class="rdc-live__chip">{{ tx.ecran }}</span>
+                    }
+                    @if (tx.typeOperation) {
+                      <span class="rdc-live__chip rdc-live__chip--muted">{{ tx.typeOperation }}</span>
+                    }
+                  </div>
+                  <div class="rdc-live__parties">
+                    <span>Exp. {{ tx.expediteur || '—' }}</span>
+                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </aside>
       }
       <div #host class="rdc-map"></div>
     </div>
@@ -105,6 +144,126 @@ let africaCache: Promise<GeoJson> | null = null;
         padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
         padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
       }
+      .rdc-live {
+        position: absolute;
+        top: max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3rem));
+        right: max(0.75rem, env(safe-area-inset-right, 0px));
+        bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+        z-index: 1200;
+        width: min(22rem, calc(100% - 1.5rem));
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 0.7rem 0.75rem;
+        border-radius: 0.55rem;
+        border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 75%, transparent);
+        background: color-mix(in srgb, var(--card-bg, #fff) 94%, transparent);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .rdc-live__head {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.55rem;
+      }
+      .rdc-live__head strong {
+        display: block;
+        font-size: 0.85rem;
+      }
+      .rdc-live__head p {
+        margin: 0.1rem 0 0;
+        font-size: 0.7rem;
+        opacity: 0.7;
+      }
+      .rdc-live__dot {
+        width: 0.65rem;
+        height: 0.65rem;
+        margin-top: 0.25rem;
+        border-radius: 999px;
+        background: #ef4444;
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+        animation: rdc-live-dot 1.4s ease-out infinite;
+        flex: 0 0 auto;
+      }
+      @keyframes rdc-live-dot {
+        0% {
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+        }
+        70% {
+          box-shadow: 0 0 0 0.55rem rgba(239, 68, 68, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+        }
+      }
+      .rdc-live__empty {
+        font-size: 0.78rem;
+        opacity: 0.7;
+        padding: 0.35rem 0;
+      }
+      .rdc-live__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        min-height: 0;
+      }
+      .rdc-live__item {
+        padding: 0.5rem 0.55rem;
+        border-radius: 0.4rem;
+        background: color-mix(in srgb, var(--card-bg, #fff) 80%, #ef4444 6%);
+        border: 1px solid color-mix(in srgb, #ef4444 18%, transparent);
+        animation: rdc-live-in 0.35s ease;
+      }
+      @keyframes rdc-live-in {
+        from {
+          opacity: 0;
+          transform: translateX(0.6rem);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .rdc-live__agence {
+        font-size: 0.78rem;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+      }
+      .rdc-live__meta,
+      .rdc-live__parties {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.4rem;
+        font-size: 0.7rem;
+      }
+      .rdc-live__parties {
+        margin-top: 0.3rem;
+        opacity: 0.82;
+      }
+      .rdc-live__chip {
+        padding: 0.05rem 0.35rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, #ffd500 55%, transparent);
+        font-weight: 600;
+      }
+      .rdc-live__chip--muted {
+        background: color-mix(in srgb, var(--card-border, #ccc) 45%, transparent);
+      }
+      @media (max-width: 767.98px) {
+        .rdc-live {
+          top: auto;
+          left: max(0.65rem, env(safe-area-inset-left, 0px));
+          right: max(0.65rem, env(safe-area-inset-right, 0px));
+          bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 4rem));
+          width: auto;
+          max-height: 38%;
+        }
+      }
       .rdc-toolbar {
         position: absolute;
         top: 0.65rem;
@@ -115,6 +274,36 @@ let africaCache: Promise<GeoJson> | null = null;
       }
       .rdc-toolbar--fs {
         z-index: 1200;
+      }
+      :host ::ng-deep .rdc-tx-pulse-icon {
+        background: transparent;
+        border: none;
+      }
+      :host ::ng-deep .rdc-tx-pulse {
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+        margin-top: -9px;
+        border-radius: 999px;
+        background: #ef4444;
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+        animation: rdc-tx-pulse 2s ease-out forwards;
+      }
+      @keyframes rdc-tx-pulse {
+        0% {
+          transform: scale(0.55);
+          opacity: 1;
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+        }
+        40% {
+          transform: scale(1.15);
+          box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
+        }
+        100% {
+          transform: scale(1);
+          opacity: 0;
+          box-shadow: 0 0 0 22px rgba(239, 68, 68, 0);
+        }
       }
       .rdc-btn {
         display: inline-flex;
@@ -230,19 +419,31 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   @Input() zones: PilotageZoneActivite[] = [];
   @Input() metric: HeatMetric = 'value';
   @Input() devise = 'USD';
+  /** Critères dashboard — feed live fullscreen. */
+  @Input() criteria: PilotageCriteria | null = null;
 
   @ViewChild('host', { static: true }) hostRef!: ElementRef<HTMLDivElement>;
 
   private readonly http = inject(HttpClient);
   private readonly theme = inject(ThemeService);
+  private readonly pilotage = inject(PilotageService);
   private map?: L.Map;
   private africa?: L.GeoJSON;
   private layer?: L.GeoJSON;
+  private pulseLayer?: L.LayerGroup;
   private byKey = new Map<string, ProvinceStat>();
   private sizeTimer?: ReturnType<typeof setTimeout>;
+  private livePollTimer?: ReturnType<typeof setInterval>;
+  private liveTimers: ReturnType<typeof setTimeout>[] = [];
+  private liveSub?: Subscription;
+  private scheduledIds = new Set<number>();
+  private liveReplayEpoch0: number | null = null;
+  private liveReplayStartedAt = 0;
 
   readonly expanded = signal(false);
   readonly fullscreen = signal(false);
+  readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
+  readonly liveStatus = signal('Chargement des transactions…');
 
   @HostBinding('class.rdc-host--expanded')
   get hostExpanded(): boolean {
@@ -357,10 +558,147 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (on) {
       this.expanded.set(true);
       document.body.classList.add('geo-map-fs-open');
-    } else if (!document.querySelector('app-geo-map .geo-map-shell--fullscreen')) {
-      document.body.classList.remove('geo-map-fs-open');
+      this.startLiveFeed();
+    } else {
+      this.stopLiveFeed();
+      if (!document.querySelector('app-geo-map .geo-map-shell--fullscreen')) {
+        document.body.classList.remove('geo-map-fs-open');
+      }
     }
     this.scheduleResize();
+  }
+
+  private startLiveFeed(): void {
+    this.stopLiveFeed(false);
+    this.liveFeed.set([]);
+    this.liveStatus.set('Chargement des transactions…');
+    this.scheduledIds.clear();
+    this.liveReplayEpoch0 = null;
+    this.ensurePulseLayer();
+    this.fetchAndScheduleLive();
+    this.livePollTimer = setInterval(() => this.fetchAndScheduleLive(), 20_000);
+  }
+
+  private stopLiveFeed(clearUi = true): void {
+    if (this.livePollTimer != null) {
+      clearInterval(this.livePollTimer);
+      this.livePollTimer = undefined;
+    }
+    this.clearLiveTimers();
+    this.liveSub?.unsubscribe();
+    this.liveSub = undefined;
+    this.scheduledIds.clear();
+    this.liveReplayEpoch0 = null;
+    this.pulseLayer?.clearLayers();
+    if (clearUi) {
+      this.liveFeed.set([]);
+      this.liveStatus.set('Chargement des transactions…');
+    }
+  }
+
+  private clearLiveTimers(): void {
+    for (const t of this.liveTimers) clearTimeout(t);
+    this.liveTimers = [];
+  }
+
+  private ensurePulseLayer(): void {
+    if (!this.map) return;
+    if (!this.pulseLayer) {
+      this.pulseLayer = L.layerGroup().addTo(this.map);
+    }
+  }
+
+  private fetchAndScheduleLive(): void {
+    const criteria = this.criteria;
+    if (!criteria || !this.fullscreen()) return;
+    this.liveSub?.unsubscribe();
+    this.liveSub = this.pilotage.loadLiveMapTransactions(criteria, 5).subscribe({
+      next: (data) => {
+        if (!this.fullscreen()) return;
+        const items = (data.items ?? []).filter(
+          (tx) =>
+            tx.operationId > 0 &&
+            tx.tsEpoch > 0 &&
+            tx.latitude != null &&
+            tx.longitude != null &&
+            Number.isFinite(tx.latitude) &&
+            Number.isFinite(tx.longitude)
+        );
+        if (!items.length) {
+          if (!this.liveFeed().length) {
+            this.liveStatus.set('Aucune transaction géolocalisée sur les 5 dernières minutes');
+          }
+          return;
+        }
+        this.scheduleLiveBatch(items);
+      },
+      error: () => {
+        if (!this.liveFeed().length) {
+          this.liveStatus.set('Flux live indisponible');
+        }
+      },
+    });
+  }
+
+  /**
+   * Rejoue les écarts BDD à l’identique (tx simultanées au même tick).
+   * Ancre t0 = première tx du premier lot reçu en fullscreen.
+   */
+  private scheduleLiveBatch(items: PilotageLiveMapTransaction[]): void {
+    const pending = items.filter((tx) => !this.scheduledIds.has(tx.operationId));
+    if (!pending.length) return;
+
+    if (this.liveReplayEpoch0 == null) {
+      this.liveReplayEpoch0 = pending[0]!.tsEpoch;
+      this.liveReplayStartedAt = performance.now();
+      this.clearLiveTimers();
+    }
+    const t0 = this.liveReplayEpoch0;
+    const elapsedMs = performance.now() - this.liveReplayStartedAt;
+
+    const byDelay = new Map<number, PilotageLiveMapTransaction[]>();
+    for (const tx of pending) {
+      this.scheduledIds.add(tx.operationId);
+      const delayMs = Math.max(0, Math.round((tx.tsEpoch - t0) * 1000 - elapsedMs));
+      const bucket = byDelay.get(delayMs) ?? [];
+      bucket.push(tx);
+      byDelay.set(delayMs, bucket);
+    }
+
+    for (const [delayMs, batch] of byDelay) {
+      const timer = setTimeout(() => {
+        if (!this.fullscreen()) return;
+        for (const tx of batch) this.revealLiveTx(tx);
+      }, delayMs);
+      this.liveTimers.push(timer);
+    }
+  }
+
+  private revealLiveTx(tx: PilotageLiveMapTransaction): void {
+    this.liveFeed.update((prev) => [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 10));
+    this.pulseAgency(tx.latitude!, tx.longitude!);
+  }
+
+  private pulseAgency(lat: number, lng: number): void {
+    if (!this.map) return;
+    this.ensurePulseLayer();
+    const icon = L.divIcon({
+      className: 'rdc-tx-pulse-icon',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+      html: '<div class="rdc-tx-pulse"></div>',
+    });
+    const marker = L.marker([lat, lng], {
+      icon,
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 800,
+    });
+    this.pulseLayer!.addLayer(marker);
+    const removeTimer = setTimeout(() => {
+      this.pulseLayer?.removeLayer(marker);
+    }, 2000);
+    this.liveTimers.push(removeTimer);
   }
 
   private scheduleResize(): void {
@@ -380,6 +718,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   ngOnDestroy(): void {
+    this.stopLiveFeed();
     if (this.fullscreen()) {
       this.fullscreen.set(false);
       if (!document.querySelector('app-geo-map .geo-map-shell--fullscreen')) {
@@ -387,6 +726,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       }
     }
     if (this.sizeTimer != null) clearTimeout(this.sizeTimer);
+    this.pulseLayer = undefined;
     this.map?.remove();
     this.map = undefined;
     this.africa = undefined;

@@ -46,6 +46,39 @@ public class PilotageAnalyticsService {
     return out;
   }
 
+  /** Feed live carte provinces : dernières N minutes (rejeu des écarts côté front). */
+  public PilotageDtos.LiveMapTransactionsResponse liveMapTransactions(
+      PilotageBundleQuery q, int minutes) {
+    q = withMoneyContext(q);
+    validate(q);
+    int safeMinutes = Math.min(Math.max(minutes, 1), 60);
+    LocalDate today = LocalDate.now();
+    // Couvre le passage minuit pour la fenêtre glissante.
+    PilotageBundleQuery window =
+        q.withPeriod(today.minusDays(1).toString(), today.toString());
+    List<PilotageDtos.LiveMapTransaction> items = new ArrayList<>();
+    for (PilotageAnalyticsRepository.LiveMapTransactionRow row :
+        repository.loadLiveMapTransactions(window, safeMinutes, 3_000)) {
+      items.add(
+          new PilotageDtos.LiveMapTransaction(
+              row.operationId(),
+              row.dateOperation(),
+              row.tsEpoch(),
+              row.agenceId(),
+              row.codeAgence(),
+              row.agenceNom(),
+              row.latitude(),
+              row.longitude(),
+              row.produit(),
+              row.ecran(),
+              row.typeOperation(),
+              row.expediteur(),
+              row.beneficiaire()));
+    }
+    return new PilotageDtos.LiveMapTransactionsResponse(
+        java.time.OffsetDateTime.now().toString(), safeMinutes, items);
+  }
+
   private record TotauxProvince(long volume, BigDecimal montant) {
     private TotauxProvince plus(TotauxProvince other) {
       return new TotauxProvince(volume + other.volume, montant.add(other.montant));
