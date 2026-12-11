@@ -80,37 +80,37 @@ let africaCache: Promise<GeoJson> | null = null;
         <div class="rdc-fs-hint">Touchez Réduire pour quitter</div>
       }
       <aside
-        class="rdc-live"
-        [class.rdc-live--compact]="!fullscreen()"
+        class="map-live"
+        [class.map-live--compact]="!fullscreen()"
         aria-label="Transactions en direct"
         (wheel)="onLiveWheel($event)"
         (mouseenter)="setLiveHover(true)"
         (mouseleave)="setLiveHover(false)"
       >
-        <header class="rdc-live__head">
-          <span class="rdc-live__dot" aria-hidden="true"></span>
+        <header class="map-live__head">
+          <span class="map-live__dot" aria-hidden="true"></span>
           <div>
             <strong>Live</strong>
             <p>100 dernières · sans montant</p>
           </div>
         </header>
         @if (!liveFeed().length) {
-          <div class="rdc-live__empty">{{ liveStatus() }}</div>
+          <div class="map-live__empty">{{ liveStatus() }}</div>
         } @else {
-          <ul class="rdc-live__list" #liveList>
+          <ul class="map-live__list" #liveList>
             @for (tx of liveFeed(); track tx.operationId) {
-              <li class="rdc-live__item">
-                <div class="rdc-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
-                <div class="rdc-live__meta">
+              <li class="map-live__item">
+                <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                <div class="map-live__meta">
                   <span>{{ tx.produit || '—' }}</span>
                   @if (tx.ecran) {
-                    <span class="rdc-live__chip">{{ tx.ecran }}</span>
+                    <span class="map-live__chip">{{ tx.ecran }}</span>
                   }
                   @if (tx.typeOperation) {
-                    <span class="rdc-live__chip rdc-live__chip--muted">{{ tx.typeOperation }}</span>
+                    <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
                   }
                 </div>
-                <div class="rdc-live__parties">
+                <div class="map-live__parties">
                   <span>Exp. {{ tx.expediteur || '—' }}</span>
                   <span>Bén. {{ tx.beneficiaire || '—' }}</span>
                 </div>
@@ -152,192 +152,6 @@ let africaCache: Promise<GeoJson> | null = null;
         padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
         padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
         padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
-      }
-      .rdc-live {
-        position: absolute;
-        top: max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3rem));
-        right: max(0.75rem, env(safe-area-inset-right, 0px));
-        bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
-        z-index: 1200;
-        width: min(22rem, calc(100% - 1.5rem));
-        display: flex;
-        flex-direction: column;
-        gap: 0.55rem;
-        padding: 0.7rem 0.75rem;
-        border-radius: 0.55rem;
-        border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 55%, transparent);
-        background: color-mix(in srgb, var(--card-bg, #fff) 62%, transparent);
-        backdrop-filter: blur(8px);
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
-        pointer-events: auto;
-        overflow: hidden;
-        overscroll-behavior: contain;
-        touch-action: pan-y;
-      }
-      .rdc-live__head {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.55rem;
-      }
-      .rdc-live__head strong {
-        display: block;
-        font-size: 0.85rem;
-      }
-      .rdc-live__head p {
-        margin: 0.1rem 0 0;
-        font-size: 0.7rem;
-        opacity: 0.7;
-      }
-      .rdc-live__dot {
-        width: 0.65rem;
-        height: 0.65rem;
-        margin-top: 0.25rem;
-        border-radius: 999px;
-        background: #ef4444;
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
-        animation: rdc-live-dot 1.4s ease-out infinite;
-        flex: 0 0 auto;
-      }
-      @keyframes rdc-live-dot {
-        0% {
-          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
-        }
-        70% {
-          box-shadow: 0 0 0 0.55rem rgba(239, 68, 68, 0);
-        }
-        100% {
-          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-        }
-      }
-      .rdc-live__empty {
-        font-size: 0.78rem;
-        opacity: 0.7;
-        padding: 0.35rem 0;
-      }
-      .rdc-live__list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        overflow: auto;
-        overscroll-behavior: contain;
-        display: flex;
-        flex-direction: column;
-        gap: 0.45rem;
-        min-height: 0;
-        flex: 1 1 auto;
-        -webkit-overflow-scrolling: touch;
-      }
-      .rdc-live__item {
-        padding: 0.5rem 0.55rem;
-        border-radius: 0.4rem;
-        background: color-mix(in srgb, var(--card-bg, #fff) 72%, #ef4444 5%);
-        border: 1px solid color-mix(in srgb, #ef4444 16%, transparent);
-        animation: rdc-live-in 0.35s ease;
-        flex: 0 0 auto;
-      }
-      @keyframes rdc-live-in {
-        from {
-          opacity: 0;
-          transform: translateX(0.6rem);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      .rdc-live__agence {
-        font-size: 0.78rem;
-        font-weight: 700;
-        margin-bottom: 0.2rem;
-      }
-      .rdc-live__meta,
-      .rdc-live__parties {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.4rem;
-        font-size: 0.7rem;
-      }
-      .rdc-live__parties {
-        margin-top: 0.3rem;
-        opacity: 0.82;
-      }
-      .rdc-live__chip {
-        padding: 0.05rem 0.35rem;
-        border-radius: 999px;
-        background: color-mix(in srgb, #ffd500 55%, transparent);
-        font-weight: 600;
-      }
-      .rdc-live__chip--muted {
-        background: color-mix(in srgb, var(--card-border, #ccc) 45%, transparent);
-      }
-      .rdc-live--compact {
-        top: 0.5rem;
-        left: 0.5rem;
-        right: auto;
-        bottom: auto;
-        width: min(10.75rem, calc(100% - 6.5rem));
-        max-height: min(13.5rem, 68%);
-        gap: 0.28rem;
-        padding: 0.35rem 0.4rem;
-        border-radius: 0.4rem;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-      }
-      .rdc-live--compact .rdc-live__head {
-        gap: 0.3rem;
-      }
-      .rdc-live--compact .rdc-live__head strong {
-        font-size: 0.68rem;
-        line-height: 1.1;
-      }
-      .rdc-live--compact .rdc-live__head p {
-        margin: 0.05rem 0 0;
-        font-size: 0.55rem;
-      }
-      .rdc-live--compact .rdc-live__dot {
-        width: 0.42rem;
-        height: 0.42rem;
-        margin-top: 0.12rem;
-      }
-      .rdc-live--compact .rdc-live__empty {
-        font-size: 0.58rem;
-        padding: 0.15rem 0;
-      }
-      .rdc-live--compact .rdc-live__list {
-        gap: 0.22rem;
-      }
-      .rdc-live--compact .rdc-live__item {
-        padding: 0.28rem 0.32rem;
-        border-radius: 0.28rem;
-      }
-      .rdc-live--compact .rdc-live__agence {
-        font-size: 0.6rem;
-        margin-bottom: 0.08rem;
-      }
-      .rdc-live--compact .rdc-live__meta,
-      .rdc-live--compact .rdc-live__parties {
-        gap: 0.12rem 0.22rem;
-        font-size: 0.52rem;
-      }
-      .rdc-live--compact .rdc-live__parties {
-        margin-top: 0.12rem;
-      }
-      .rdc-live--compact .rdc-live__chip {
-        padding: 0 0.22rem;
-        font-size: 0.5rem;
-      }
-      @media (max-width: 767.98px) {
-        .rdc-live:not(.rdc-live--compact) {
-          top: auto;
-          left: max(0.65rem, env(safe-area-inset-left, 0px));
-          right: max(0.65rem, env(safe-area-inset-right, 0px));
-          bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 4rem));
-          width: auto;
-          max-height: 38%;
-        }
-        .rdc-live--compact {
-          width: min(9.5rem, calc(100% - 5.5rem));
-          max-height: min(11rem, 55%);
-        }
       }
       .rdc-toolbar {
         position: absolute;
@@ -683,7 +497,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     // Empêche Leaflet de zoomer / pan derrière la box.
     ev.preventDefault();
     const list = (ev.currentTarget as HTMLElement | null)?.querySelector(
-      '.rdc-live__list'
+      '.map-live__list'
     ) as HTMLElement | null;
     if (!list) return;
     list.scrollTop += ev.deltaY;

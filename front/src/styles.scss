@@ -2903,3 +2903,191 @@ fieldset:disabled .btn-primary {
     transform: translateZ(0); /* force layer paint WebKit */
   }
 }
+
+/* Feed Live partagé (cartes provinces + agences) */
+.map-live {
+  position: absolute;
+  top: max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3rem));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+  z-index: 1200;
+  width: min(22rem, calc(100% - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 55%, transparent);
+  background: color-mix(in srgb, var(--card-bg, #fff) 62%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.map-live__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+.map-live__head strong {
+  display: block;
+  font-size: 0.85rem;
+}
+.map-live__head p {
+  margin: 0.1rem 0 0;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+.map-live__dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  background: #ff0000;
+  box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.55);
+  animation: map-live-dot 1.4s ease-out infinite;
+  flex: 0 0 auto;
+}
+@keyframes map-live-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 0.55rem rgba(255, 0, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 0, 0, 0);
+  }
+}
+.map-live__empty {
+  font-size: 0.78rem;
+  opacity: 0.7;
+  padding: 0.35rem 0;
+}
+.map-live__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 0;
+  flex: 1 1 auto;
+  -webkit-overflow-scrolling: touch;
+}
+.map-live__item {
+  padding: 0.5rem 0.55rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--card-bg, #fff) 72%, #ff0000 5%);
+  border: 1px solid color-mix(in srgb, #ff0000 16%, transparent);
+  animation: map-live-in 0.35s ease;
+  flex: 0 0 auto;
+}
+@keyframes map-live-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.map-live__agence {
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+.map-live__meta,
+.map-live__parties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+  font-size: 0.7rem;
+}
+.map-live__parties {
+  margin-top: 0.3rem;
+  opacity: 0.82;
+}
+.map-live__chip {
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ffd500 55%, transparent);
+  font-weight: 600;
+}
+.map-live__chip--muted {
+  background: color-mix(in srgb, var(--card-border, #ccc) 45%, transparent);
+}
+.map-live--compact {
+  top: 0.5rem;
+  left: 0.5rem;
+  right: auto;
+  bottom: auto;
+  width: min(10.75rem, calc(100% - 6.5rem));
+  max-height: min(13.5rem, 68%);
+  gap: 0.28rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 0.4rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+.map-live--compact .map-live__head {
+  gap: 0.3rem;
+}
+.map-live--compact .map-live__head strong {
+  font-size: 0.68rem;
+  line-height: 1.1;
+}
+.map-live--compact .map-live__head p {
+  margin: 0.05rem 0 0;
+  font-size: 0.55rem;
+}
+.map-live--compact .map-live__dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-top: 0.12rem;
+}
+.map-live--compact .map-live__empty {
+  font-size: 0.58rem;
+  padding: 0.15rem 0;
+}
+.map-live--compact .map-live__list {
+  gap: 0.22rem;
+}
+.map-live--compact .map-live__item {
+  padding: 0.28rem 0.32rem;
+  border-radius: 0.28rem;
+}
+.map-live--compact .map-live__agence {
+  font-size: 0.6rem;
+  margin-bottom: 0.08rem;
+}
+.map-live--compact .map-live__meta,
+.map-live--compact .map-live__parties {
+  gap: 0.12rem 0.22rem;
+  font-size: 0.52rem;
+}
+.map-live--compact .map-live__parties {
+  margin-top: 0.12rem;
+}
+.map-live--compact .map-live__chip {
+  padding: 0 0.22rem;
+  font-size: 0.5rem;
+}
+@media (max-width: 767.98px) {
+  .map-live:not(.map-live--compact) {
+    top: auto;
+    left: max(0.65rem, env(safe-area-inset-left, 0px));
+    right: max(0.65rem, env(safe-area-inset-right, 0px));
+    bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 4rem));
+    width: auto;
+    max-height: 38%;
+  }
+  .map-live--compact {
+    width: min(9.5rem, calc(100% - 5.5rem));
+    max-height: min(11rem, 55%);
+  }
+}
