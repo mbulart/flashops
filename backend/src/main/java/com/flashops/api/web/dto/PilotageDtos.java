@@ -230,6 +230,7 @@ public final class PilotageDtos {
       int agenceId,
       @JsonProperty("code_agence") String codeAgence,
       @JsonProperty("agence_nom") String agenceNom,
+      @JsonProperty("pos_id") String posId,
       Double latitude,
       Double longitude,
       String produit,

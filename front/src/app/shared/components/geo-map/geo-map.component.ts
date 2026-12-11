@@ -12,6 +12,7 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -23,12 +24,11 @@ import {
   PilotageLiveMapTransaction,
 } from '../../../core/models/pilotage.models';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
-import { PilotageService } from '../../../core/services/pilotage.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
-import { LiveMapFeedController } from '../../utils/live-map-feed';
-import { agencyPinLegendLabel, liveEcranChipClass } from '../../utils/live-map-ui';
+import { agencyPinLegendLabel, liveAgenceFp, liveEcranChipClass } from '../../utils/live-map-ui';
 import { ThemeService } from '../../../core/services/theme.service';
+import { PilotageLiveMapStore } from '../../../core/services/pilotage-live-map.store';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
@@ -89,6 +89,7 @@ type MapEngine = 'google' | 'leaflet';
                   (click)="toggleTxDetail(tx, $event)"
                 >
                   <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                  <div class="map-live__fp">FP {{ agenceFp(tx) }}</div>
                   <div class="map-live__meta">
                     @if (tx.produit) {
                       <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
@@ -107,7 +108,7 @@ type MapEngine = 'google' | 'leaflet';
                   @if (tx.operationId === selectedTxId()) {
                     <div class="map-live__detail">
                       <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                      <div><span class="k">C. ag.</span><span class="v">{{ tx.codeAgence || '—' }}</span></div>
+                      <div><span class="k">FP</span><span class="v">{{ agenceFp(tx) }}</span></div>
                       <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
                       <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                       <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
@@ -623,19 +624,20 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private readonly gmapsLoader = inject(GoogleMapsLoaderService);
   private readonly zone = inject(NgZone);
-  private readonly pilotage = inject(PilotageService);
   private readonly theme = inject(ThemeService);
   private readonly http = inject(HttpClient);
+  private readonly liveStore = inject(PilotageLiveMapStore);
 
   readonly fullscreen = signal(false);
   readonly engine = signal<MapEngine>('leaflet');
   readonly tilesReady = signal(false);
   readonly heatColor = mapHeatColor;
-  readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
-  readonly liveStatus = signal('Chargement des transactions…');
-  readonly activeTxId = signal<number | null>(null);
-  readonly selectedTxId = signal<number | null>(null);
+  readonly liveFeed = this.liveStore.liveFeed;
+  readonly liveStatus = this.liveStore.liveStatus;
+  readonly activeTxId = this.liveStore.activeTxId;
+  readonly selectedTxId = this.liveStore.selectedTxId;
   readonly ecranChipClass = liveEcranChipClass;
+  readonly agenceFp = liveAgenceFp;
 
   get showCategoryLegend(): boolean {
     return !!(this.pinIconUrl || this.pinIconDarkUrl);
@@ -664,15 +666,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private googlePulseMarker?: google.maps.Marker;
   private liveHover = false;
   private mapScrollWasEnabled = true;
-  private readonly liveCtrl = new LiveMapFeedController(
-    (criteria, minutes) => this.pilotage.loadLiveMapTransactions(criteria, minutes),
-    (tx) => this.zone.run(() => this.revealLiveTx(tx)),
-    (msg) => {
-      this.zone.run(() => {
-        if (!this.liveFeed().length) this.liveStatus.set(msg);
-      });
-    }
-  );
+  private lastPulsedId: number | null = null;
+  private liveAttached = false;
   private googleMap?: google.maps.Map;
   private googleMarkers: google.maps.Marker[] = [];
   private googleInfo?: google.maps.InfoWindow;
@@ -704,6 +699,19 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private readonly onTileFreezeLoad = (): void => {
     if (this.freezeReleasePending) this.releaseTileFreeze(true);
   };
+
+  constructor() {
+    effect(() => {
+      if (!this.liveEnabled || this.destroyed) return;
+      const id = this.activeTxId();
+      const feed = this.liveFeed();
+      if (id == null || id === this.lastPulsedId) return;
+      const tx = feed.find((t) => t.operationId === id);
+      if (!tx?.latitude || !tx.longitude) return;
+      this.lastPulsedId = id;
+      this.zone.runOutsideAngular(() => this.pulseAgency(tx.latitude!, tx.longitude!));
+    });
+  }
 
   async ngAfterViewInit(): Promise<void> {
     // Dashboard & lecture : OSM. Google uniquement si preferGoogle=true.
@@ -815,7 +823,12 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.stopLiveFeed();
+    if (this.liveAttached) {
+      this.liveStore.detach();
+      this.liveAttached = false;
+    }
+    this.clearActivePulse();
+    this.lastPulsedId = null;
     this.hostObserver?.disconnect();
     this.hostObserver = undefined;
     if (this.fullscreen()) {
@@ -913,28 +926,21 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private syncLiveFeed(): void {
     if (this.destroyed) return;
     if (this.liveEnabled) {
-      this.startLiveFeed();
-    } else {
-      this.stopLiveFeed();
+      this.ensurePulseLayer();
+      if (!this.liveAttached) {
+        this.liveStore.attach(this.criteria);
+        this.liveAttached = true;
+      } else {
+        this.liveStore.syncCriteria(this.criteria);
+      }
+      this.lastPulsedId = null;
+    } else if (this.liveAttached) {
+      this.liveStore.detach();
+      this.liveAttached = false;
+      this.clearActivePulse();
+      this.lastPulsedId = null;
+      if (this.liveHover) this.setLiveHover(false);
     }
-  }
-
-  private startLiveFeed(): void {
-    this.liveStatus.set('Chargement des transactions…');
-    this.ensurePulseLayer();
-    this.liveCtrl.start(this.criteria);
-  }
-
-  private stopLiveFeed(): void {
-    this.liveCtrl.stop();
-    this.clearActivePulse();
-    this.activeTxId.set(null);
-    this.selectedTxId.set(null);
-    if (this.liveHover) {
-      this.setLiveHover(false);
-    }
-    this.liveFeed.set([]);
-    this.liveStatus.set('Chargement des transactions…');
   }
 
   private ensurePulseLayer(): void {
@@ -946,16 +952,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   toggleTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
     ev?.stopPropagation();
-    this.selectedTxId.update((id) => (id === tx.operationId ? null : tx.operationId));
-  }
-
-  private revealLiveTx(tx: PilotageLiveMapTransaction): void {
-    if (this.destroyed || !this.liveEnabled) return;
-    this.liveFeed.update((prev) =>
-      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
-    );
-    this.pulseAgency(tx.latitude!, tx.longitude!);
-    this.activeTxId.set(tx.operationId);
+    this.liveStore.toggleDetail(tx);
   }
 
   private clearActivePulse(): void {

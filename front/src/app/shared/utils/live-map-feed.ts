@@ -26,28 +26,57 @@ export class LiveMapFeedController {
     private readonly onStatus?: (msg: string) => void
   ) {}
 
+  /** Démarre un nouveau flux (reset pipeline / timers). */
   start(criteria: PilotageCriteria | null | undefined): void {
-    this.stop(false);
-    if (!criteria) return;
-    this.criteria = criteria;
-    this.scheduledIds.clear();
-    this.replayEpoch0 = null;
-    this.fetch();
-    this.pollTimer = setInterval(() => this.fetch(), 20_000);
-  }
-
-  stop(_clearUi = true): void {
-    if (this.pollTimer != null) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = undefined;
-    }
-    for (const t of this.timers) clearTimeout(t);
-    this.timers = [];
+    this.stopPolling();
+    this.clearTimers();
     this.sub?.unsubscribe();
     this.sub = undefined;
     this.scheduledIds.clear();
     this.replayEpoch0 = null;
     this.criteria = null;
+    if (!criteria) return;
+    this.criteria = criteria;
+    this.fetch();
+    this.pollTimer = setInterval(() => this.fetch(), 20_000);
+  }
+
+  /** Reprend le poll sans rejouer les tx déjà planifiées. */
+  resume(criteria: PilotageCriteria | null | undefined): void {
+    if (!criteria) {
+      this.stopPolling();
+      return;
+    }
+    this.criteria = criteria;
+    if (this.pollTimer != null) return;
+    this.fetch();
+    this.pollTimer = setInterval(() => this.fetch(), 20_000);
+  }
+
+  /** Alias historique. */
+  stop(_clearUi = true): void {
+    this.stopPolling();
+    this.clearTimers();
+    this.sub?.unsubscribe();
+    this.sub = undefined;
+    this.scheduledIds.clear();
+    this.replayEpoch0 = null;
+    this.criteria = null;
+  }
+
+  /** Arrête le poll / fetch en cours, conserve scheduledIds pour reprise. */
+  stopPolling(): void {
+    if (this.pollTimer != null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+    this.sub?.unsubscribe();
+    this.sub = undefined;
+  }
+
+  private clearTimers(): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
   }
 
   private fetch(): void {
@@ -82,8 +111,7 @@ export class LiveMapFeedController {
     if (this.replayEpoch0 == null) {
       this.replayEpoch0 = pending[0]!.tsEpoch;
       this.replayStartedAt = performance.now();
-      for (const t of this.timers) clearTimeout(t);
-      this.timers = [];
+      this.clearTimers();
     }
     const t0 = this.replayEpoch0;
     const elapsedMs = performance.now() - this.replayStartedAt;

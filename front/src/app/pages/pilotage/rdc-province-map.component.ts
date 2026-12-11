@@ -25,8 +25,8 @@ import {
 import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
-import { LiveMapFeedController } from '../../shared/utils/live-map-feed';
-import { liveEcranChipClass } from '../../shared/utils/live-map-ui';
+import { PilotageLiveMapStore } from '../../core/services/pilotage-live-map.store';
+import { liveAgenceFp, liveEcranChipClass } from '../../shared/utils/live-map-ui';
 
 /** Variantes d’orthographe → clé GeoJSON pliée. */
 const ALIASES: Record<string, string> = {
@@ -95,7 +95,7 @@ let africaCache: Promise<GeoJson> | null = null;
             <p>100 dernières · sans montant</p>
           </div>
         </header>
-        @if (!liveFeed().length) {
+          @if (!liveFeed().length) {
           <div class="map-live__empty">{{ liveStatus() }}</div>
         } @else {
           <ul class="map-live__list" #liveList>
@@ -107,6 +107,7 @@ let africaCache: Promise<GeoJson> | null = null;
                 (click)="toggleTxDetail(tx, $event)"
               >
                 <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                <div class="map-live__fp">FP {{ agenceFp(tx) }}</div>
                 <div class="map-live__meta">
                   @if (tx.produit) {
                     <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
@@ -125,7 +126,7 @@ let africaCache: Promise<GeoJson> | null = null;
                 @if (tx.operationId === selectedTxId()) {
                   <div class="map-live__detail">
                     <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                    <div><span class="k">C. ag.</span><span class="v">{{ tx.codeAgence || '—' }}</span></div>
+                    <div><span class="k">FP</span><span class="v">{{ agenceFp(tx) }}</span></div>
                     <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
                     <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                     <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
@@ -359,6 +360,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private readonly http = inject(HttpClient);
   private readonly theme = inject(ThemeService);
   private readonly pilotage = inject(PilotageService);
+  private readonly liveStore = inject(PilotageLiveMapStore);
   private map?: L.Map;
   private africa?: L.GeoJSON;
   private layer?: L.GeoJSON;
@@ -370,21 +372,17 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private geoSub?: Subscription;
   private liveHover = false;
   private mapScrollWasEnabled = true;
-  private readonly liveCtrl = new LiveMapFeedController(
-    (criteria, minutes) => this.pilotage.loadLiveMapTransactions(criteria, minutes),
-    (tx) => this.revealLiveTx(tx),
-    (msg) => {
-      if (!this.liveFeed().length) this.liveStatus.set(msg);
-    }
-  );
+  private lastPulsedId: number | null = null;
+  private liveAttached = false;
 
   readonly expanded = signal(false);
   readonly fullscreen = signal(false);
-  readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
-  readonly liveStatus = signal('Chargement des transactions…');
-  readonly activeTxId = signal<number | null>(null);
-  readonly selectedTxId = signal<number | null>(null);
+  readonly liveFeed = this.liveStore.liveFeed;
+  readonly liveStatus = this.liveStore.liveStatus;
+  readonly activeTxId = this.liveStore.activeTxId;
+  readonly selectedTxId = this.liveStore.selectedTxId;
   readonly ecranChipClass = liveEcranChipClass;
+  readonly agenceFp = liveAgenceFp;
 
   @HostBinding('class.rdc-host--expanded')
   get hostExpanded(): boolean {
@@ -401,6 +399,15 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       this.theme.mode();
       this.africa?.setStyle(() => this.africaStyle());
       this.layer?.setStyle((feature) => this.styleOf(feature));
+    });
+    effect(() => {
+      const id = this.activeTxId();
+      const feed = this.liveFeed();
+      if (!this.map || id == null || id === this.lastPulsedId) return;
+      const tx = feed.find((t) => t.operationId === id);
+      if (!tx?.latitude || !tx.longitude) return;
+      this.lastPulsedId = id;
+      this.pulseAgency(tx.latitude, tx.longitude);
     });
   }
 
@@ -450,7 +457,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       }).addTo(this.map);
       this.fitRdc();
       requestAnimationFrame(() => this.fitRdc());
-      this.startLiveFeed();
+      this.attachLiveFeed();
     });
   }
 
@@ -539,31 +546,37 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     }
   }
 
-  private startLiveFeed(): void {
-    this.stopLiveFeed(false);
-    this.liveStatus.set('Chargement des transactions…');
+  private attachLiveFeed(): void {
     this.ensurePulseLayer();
     if (this.fullscreen()) this.loadAgencyDots();
-    this.liveCtrl.start(this.criteria);
+    if (!this.liveAttached) {
+      this.liveStore.attach(this.criteria);
+      this.liveAttached = true;
+    } else {
+      this.liveStore.syncCriteria(this.criteria);
+    }
+    // Rejouer le pulse de la tx active déjà en pipeline.
+    const id = this.activeTxId();
+    if (id != null) {
+      this.lastPulsedId = null;
+    }
   }
 
-  private stopLiveFeed(clearUi = true): void {
-    this.liveCtrl.stop();
+  private detachLiveFeed(): void {
+    if (this.liveAttached) {
+      this.liveStore.detach();
+      this.liveAttached = false;
+    }
     this.geoSub?.unsubscribe();
     this.geoSub = undefined;
     this.clearActivePulse();
-    this.activeTxId.set(null);
-    this.selectedTxId.set(null);
+    this.lastPulsedId = null;
     this.pulseLayer?.clearLayers();
     this.clearAgencyDots();
     if (this.liveHover && this.map) {
       this.map.scrollWheelZoom.enable();
       this.map.dragging.enable();
       this.liveHover = false;
-    }
-    if (clearUi) {
-      this.liveFeed.set([]);
-      this.liveStatus.set('Chargement des transactions…');
     }
   }
 
@@ -621,16 +634,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   toggleTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
     ev?.stopPropagation();
-    this.selectedTxId.update((id) => (id === tx.operationId ? null : tx.operationId));
-  }
-
-  private revealLiveTx(tx: PilotageLiveMapTransaction): void {
-    if (!this.map) return;
-    this.liveFeed.update((prev) =>
-      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
-    );
-    this.pulseAgency(tx.latitude!, tx.longitude!);
-    this.activeTxId.set(tx.operationId);
+    this.liveStore.toggleDetail(tx);
   }
 
   private clearActivePulse(): void {
@@ -676,12 +680,12 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       this.layer?.setStyle((feature) => this.styleOf(feature));
     }
     if (changes['criteria'] && this.map) {
-      this.startLiveFeed();
+      this.attachLiveFeed();
     }
   }
 
   ngOnDestroy(): void {
-    this.stopLiveFeed();
+    this.detachLiveFeed();
     if (this.fullscreen()) {
       this.fullscreen.set(false);
       if (!document.querySelector('app-geo-map .geo-map-shell--fullscreen')) {

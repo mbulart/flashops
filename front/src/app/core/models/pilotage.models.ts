@@ -23,6 +23,8 @@ export interface PilotageLiveMapTransaction {
   agenceId: number;
   codeAgence: string;
   agenceNom: string;
+  /** FP / pos_id agence (vide si absent). */
+  posId: string;
   latitude: number | null;
   longitude: number | null;
   produit: string;

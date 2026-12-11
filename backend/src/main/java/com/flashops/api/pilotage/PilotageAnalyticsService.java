@@ -67,6 +67,7 @@ public class PilotageAnalyticsService {
               row.agenceId(),
               row.codeAgence(),
               row.agenceNom(),
+              row.posId(),
               row.latitude(),
               row.longitude(),
               row.produit(),

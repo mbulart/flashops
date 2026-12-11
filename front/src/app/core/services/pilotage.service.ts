@@ -686,6 +686,7 @@ function normalizeLiveMapTransactions(
       agenceId: Number(row['agenceId'] ?? row['agence_id'] ?? 0),
       codeAgence: String(row['codeAgence'] ?? row['code_agence'] ?? ''),
       agenceNom: String(row['agenceNom'] ?? row['agence_nom'] ?? ''),
+      posId: String(row['posId'] ?? row['pos_id'] ?? ''),
       latitude: Number.isFinite(lat) && lat !== 0 ? lat : null,
       longitude: Number.isFinite(lng) && lng !== 0 ? lng : null,
       produit: String(row['produit'] ?? ''),

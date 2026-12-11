@@ -1,5 +1,14 @@
+import { PilotageLiveMapTransaction } from '../../core/models/pilotage.models';
+
 /** Sens affichage Live (badges). */
 export type LiveEcranKind = 'envoi' | 'retrait' | 'other';
+
+/** FP (pos_id) sinon code agence. */
+export function liveAgenceFp(tx: Pick<PilotageLiveMapTransaction, 'posId' | 'codeAgence'>): string {
+  const fp = (tx.posId || '').trim();
+  if (fp) return fp;
+  return (tx.codeAgence || '').trim() || '—';
+}
 
 export function liveEcranKind(ecran: string | null | undefined): LiveEcranKind {
   const s = (ecran || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
