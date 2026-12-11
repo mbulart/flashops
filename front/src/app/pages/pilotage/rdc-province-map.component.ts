@@ -44,6 +44,13 @@ interface ProvinceStat {
   montant: number;
 }
 
+interface AgencyLabelPin {
+  latlng: L.LatLng;
+  marker: L.Marker;
+  short: string;
+  approxW: number;
+}
+
 let geojsonCache: Promise<GeoJson> | null = null;
 let africaCache: Promise<GeoJson> | null = null;
 
@@ -239,6 +246,9 @@ let africaCache: Promise<GeoJson> | null = null;
           0 0 0.25rem var(--card-bg, #fff),
           0 0 0.15rem var(--card-bg, #fff);
       }
+      :host ::ng-deep .rdc-agency-name--hidden {
+        visibility: hidden;
+      }
       :host ::ng-deep .rdc-tx-pulse-icon {
         background: transparent;
         border: none;
@@ -408,6 +418,10 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private agencyDotsLayer?: L.LayerGroup;
   private provinceLabelsLayer?: L.LayerGroup;
   private activePulseMarker?: L.Marker;
+  private agencyLabelPins: AgencyLabelPin[] = [];
+  private agencyLabelLayoutBound = false;
+  private agencyLabelLayoutRaf: number | null = null;
+  private readonly onAgencyLabelLayout = (): void => this.scheduleAgencyLabelLayout();
   private byKey = new Map<string, ProvinceStat>();
   private sizeTimer?: ReturnType<typeof setTimeout>;
   private geoSub?: Subscription;
@@ -671,6 +685,8 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   private clearAgencyDots(): void {
+    this.unbindAgencyLabelLayout();
+    this.agencyLabelPins = [];
     this.agencyDotsLayer?.clearLayers();
     if (this.agencyDotsLayer && this.map) {
       this.map.removeLayer(this.agencyDotsLayer);
@@ -682,6 +698,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (!this.map) return;
     this.clearAgencyDots();
     this.agencyDotsLayer = L.layerGroup().addTo(this.map);
+    const pins: AgencyLabelPin[] = [];
     for (const p of points) {
       const lat = Number(p.latitude);
       const lng = Number(p.longitude);
@@ -689,7 +706,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       const name = (p.nom || p.codeAgence || '').trim();
       const short = name.length > 22 ? `${name.slice(0, 21)}…` : name;
       const labelHtml = short
-        ? `<span class="rdc-agency-name">${escapeHtml(short)}</span>`
+        ? `<span class="rdc-agency-name rdc-agency-name--hidden">${escapeHtml(short)}</span>`
         : '';
       const icon = L.divIcon({
         className: 'rdc-agency-dot-icon',
@@ -697,13 +714,96 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
         iconAnchor: [0, 0],
         html: `<div class="rdc-agency-pin"><div class="rdc-agency-dot"></div>${labelHtml}</div>`,
       });
-      L.marker([lat, lng], {
+      const marker = L.marker([lat, lng], {
         icon,
         interactive: false,
         keyboard: false,
         zIndexOffset: 200,
         title: name || undefined,
       }).addTo(this.agencyDotsLayer);
+      if (short) {
+        pins.push({
+          latlng: L.latLng(lat, lng),
+          marker,
+          short,
+          approxW: Math.min(104, Math.max(28, short.length * 5.2)),
+        });
+      }
+    }
+    this.agencyLabelPins = pins;
+    this.bindAgencyLabelLayout();
+    this.scheduleAgencyLabelLayout();
+  }
+
+  private bindAgencyLabelLayout(): void {
+    if (!this.map || this.agencyLabelLayoutBound) return;
+    this.map.on('zoomend moveend', this.onAgencyLabelLayout);
+    this.agencyLabelLayoutBound = true;
+  }
+
+  private unbindAgencyLabelLayout(): void {
+    if (this.agencyLabelLayoutRaf != null) {
+      cancelAnimationFrame(this.agencyLabelLayoutRaf);
+      this.agencyLabelLayoutRaf = null;
+    }
+    if (this.map && this.agencyLabelLayoutBound) {
+      this.map.off('zoomend moveend', this.onAgencyLabelLayout);
+    }
+    this.agencyLabelLayoutBound = false;
+  }
+
+  private scheduleAgencyLabelLayout(): void {
+    if (this.agencyLabelLayoutRaf != null) cancelAnimationFrame(this.agencyLabelLayoutRaf);
+    this.agencyLabelLayoutRaf = requestAnimationFrame(() => {
+      this.agencyLabelLayoutRaf = null;
+      this.updateAgencyLabelVisibility();
+    });
+  }
+
+  /**
+   * Masque les noms qui se chevauchent à l’écran.
+   * Au zoom (plus d’espace entre points), davantage de noms réapparaissent.
+   */
+  private updateAgencyLabelVisibility(): void {
+    if (!this.map || !this.agencyLabelPins.length) return;
+    const size = this.map.getSize();
+    const pad = 8;
+    const gap = 4;
+    const labelH = 11;
+    type Box = { x1: number; y1: number; x2: number; y2: number };
+    const occupied: Box[] = [];
+
+    // Plus courts d’abord → plus de labels visibles dans les zones denses.
+    const ordered = [...this.agencyLabelPins].sort((a, b) => a.approxW - b.approxW);
+
+    for (const pin of ordered) {
+      const el = pin.marker.getElement()?.querySelector('.rdc-agency-name') as HTMLElement | null;
+      if (!el) continue;
+      const pt = this.map.latLngToContainerPoint(pin.latlng);
+      if (pt.x < -40 || pt.y < -20 || pt.x > size.x + 40 || pt.y > size.y + 20) {
+        el.classList.add('rdc-agency-name--hidden');
+        continue;
+      }
+      const w = pin.approxW;
+      const box: Box = {
+        x1: pt.x + 5 - gap,
+        y1: pt.y - 6 - gap,
+        x2: pt.x + 5 + w + gap,
+        y2: pt.y - 6 + labelH + gap,
+      };
+      if (box.x2 < -pad || box.y2 < -pad || box.x1 > size.x + pad || box.y1 > size.y + pad) {
+        el.classList.add('rdc-agency-name--hidden');
+        continue;
+      }
+      const overlaps = occupied.some(
+        (o) => !(box.x2 <= o.x1 || box.x1 >= o.x2 || box.y2 <= o.y1 || box.y1 >= o.y2)
+      );
+      if (overlaps) {
+        el.classList.add('rdc-agency-name--hidden');
+      } else {
+        el.classList.remove('rdc-agency-name--hidden');
+        occupied.push(box);
+      }
     }
   }
 
@@ -752,8 +852,12 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.sizeTimer = setTimeout(() => {
       this.sizeTimer = undefined;
       this.map?.invalidateSize({ animate: false });
+      this.scheduleAgencyLabelLayout();
     }, 60);
-    requestAnimationFrame(() => this.map?.invalidateSize({ animate: false }));
+    requestAnimationFrame(() => {
+      this.map?.invalidateSize({ animate: false });
+      this.scheduleAgencyLabelLayout();
+    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -775,6 +879,8 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       }
     }
     if (this.sizeTimer != null) clearTimeout(this.sizeTimer);
+    this.unbindAgencyLabelLayout();
+    this.agencyLabelPins = [];
     this.pulseLayer = undefined;
     this.agencyDotsLayer = undefined;
     this.provinceLabelsLayer = undefined;
