@@ -4,6 +4,7 @@ import {
   PilotageLiveMapTransaction,
 } from '../models/pilotage.models';
 import { LiveMapFeedController } from '../../shared/utils/live-map-feed';
+import { criteriaIncludesToday } from '../../shared/utils/live-map-ui';
 import { PilotageService } from './pilotage.service';
 
 /**
@@ -60,8 +61,18 @@ export class PilotageLiveMapStore {
   }
 
   private ensureRunning(criteria: PilotageCriteria | null | undefined): void {
-    if (!criteria) {
+    if (!criteria || !criteriaIncludesToday(criteria)) {
       this.ctrl.stopPolling();
+      this.criteriaKey = '';
+      this.liveFeed.set([]);
+      this.activeTxId.set(null);
+      this.selectedTxId.set(null);
+      this.clearEnterState();
+      this.liveStatus.set(
+        criteria
+          ? 'Live disponible uniquement si la période inclut aujourd’hui'
+          : 'Chargement des transactions…'
+      );
       return;
     }
     const key = criteriaFingerprint(criteria);

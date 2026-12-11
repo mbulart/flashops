@@ -14,7 +14,7 @@ export interface PilotageZoneActivite {
   montant: number;
 }
 
-/** Feed live carte provinces (sans montant). */
+/** Feed live carte provinces. */
 export interface PilotageLiveMapTransaction {
   operationId: number;
   dateOperation: string;
@@ -32,6 +32,8 @@ export interface PilotageLiveMapTransaction {
   typeOperation: string;
   expediteur: string;
   beneficiaire: string;
+  /** Montant (devise des critères). */
+  montant: number;
 }
 
 export interface PilotageLiveMapTransactions {

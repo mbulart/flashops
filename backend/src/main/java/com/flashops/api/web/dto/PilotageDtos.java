@@ -222,7 +222,7 @@ public final class PilotageDtos {
   public record ZoneActivite(
       String code, long volume, java.math.BigDecimal montant) {}
 
-  /** Transaction récente pour le feed live carte provinces (sans montant). */
+  /** Transaction récente pour le feed live carte provinces. */
   public record LiveMapTransaction(
       long operationId,
       @JsonProperty("date_operation") String dateOperation,
@@ -237,7 +237,8 @@ public final class PilotageDtos {
       String ecran,
       @JsonProperty("type_operation") String typeOperation,
       String expediteur,
-      String beneficiaire) {}
+      String beneficiaire,
+      java.math.BigDecimal montant) {}
 
   public record LiveMapTransactionsResponse(
       @JsonProperty("server_time") String serverTime,

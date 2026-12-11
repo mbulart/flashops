@@ -26,7 +26,13 @@ import {
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
-import { agencyPinLegendLabel, liveAgenceFp, liveEcranChipClass } from '../../utils/live-map-ui';
+import {
+  agencyPinLegendLabel,
+  criteriaIncludesToday,
+  liveAgenceFp,
+  liveEcranChipClass,
+  liveMontantLabel,
+} from '../../utils/live-map-ui';
 import { ThemeService } from '../../../core/services/theme.service';
 import { PilotageLiveMapStore } from '../../../core/services/pilotage-live-map.store';
 import { HttpClient } from '@angular/common/http';
@@ -74,7 +80,7 @@ type MapEngine = 'google' | 'leaflet';
             <span class="map-live__dot" aria-hidden="true"></span>
             <div>
               <strong>Live</strong>
-              <p>100 dernières · sans montant</p>
+              <p>100 dernières</p>
             </div>
           </header>
           @if (!liveFeed().length) {
@@ -89,6 +95,10 @@ type MapEngine = 'google' | 'leaflet';
                   [class.map-live__item--enter]="isEntering(tx.operationId)"
                   (click)="toggleTxDetail(tx, $event)"
                 >
+                  <div class="map-live__top">
+                    <span class="map-live__id">#{{ tx.operationId }}</span>
+                    <span class="map-live__montant">{{ montantLabel(tx.montant) }}</span>
+                  </div>
                   <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
                   <div class="map-live__fp">{{ agenceFp(tx) }}</div>
                   <div class="map-live__meta">
@@ -108,6 +118,8 @@ type MapEngine = 'google' | 'leaflet';
                   </div>
                   @if (tx.operationId === selectedTxId()) {
                     <div class="map-live__detail">
+                      <div><span class="k">Id</span><span class="v">{{ tx.operationId }}</span></div>
+                      <div><span class="k">Montant</span><span class="v">{{ montantLabel(tx.montant) }}</span></div>
                       <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
                       <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
                       <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
@@ -644,12 +656,22 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     return this.liveStore.isEntering(operationId);
   }
 
+  montantLabel(amount: number): string {
+    return liveMontantLabel(amount, this.criteria?.devise);
+  }
+
   get showCategoryLegend(): boolean {
     return !!(this.pinIconUrl || this.pinIconDarkUrl);
   }
 
   get liveEnabled(): boolean {
-    return !!this.criteria && !this.staticPin && !this.pickMode && !this.compactChrome;
+    return (
+      !!this.criteria &&
+      criteriaIncludesToday(this.criteria) &&
+      !this.staticPin &&
+      !this.pickMode &&
+      !this.compactChrome
+    );
   }
 
   /** Légende filtrée : uniquement les catégories présentes sur la carte. */
@@ -939,9 +961,13 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.liveStore.syncCriteria(this.criteria);
       }
       this.lastPulsedId = null;
-    } else if (this.liveAttached) {
-      this.liveStore.detach();
-      this.liveAttached = false;
+    } else {
+      // Arrête / vide le feed si la période n’inclut plus aujourd’hui.
+      this.liveStore.syncCriteria(this.criteria);
+      if (this.liveAttached) {
+        this.liveStore.detach();
+        this.liveAttached = false;
+      }
       this.clearActivePulse();
       this.lastPulsedId = null;
       if (this.liveHover) this.setLiveHover(false);

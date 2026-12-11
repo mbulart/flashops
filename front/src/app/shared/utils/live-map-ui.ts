@@ -1,4 +1,5 @@
-import { PilotageLiveMapTransaction } from '../../core/models/pilotage.models';
+import { PilotageCriteria, PilotageLiveMapTransaction } from '../../core/models/pilotage.models';
+import { formatNumberFr, formatValeurFr, toLocalIsoDate } from './format.utils';
 
 /** Sens affichage Live (badges). */
 export type LiveEcranKind = 'envoi' | 'retrait' | 'other';
@@ -8,6 +9,32 @@ export function liveAgenceFp(tx: Pick<PilotageLiveMapTransaction, 'posId' | 'cod
   const fp = (tx.posId || '').trim();
   if (fp) return fp;
   return (tx.codeAgence || '').trim() || '—';
+}
+
+/** Live visible seulement si la période des critères couvre aujourd’hui. */
+export function criteriaIncludesToday(
+  criteria: Pick<PilotageCriteria, 'from' | 'to'> | null | undefined,
+  now = new Date()
+): boolean {
+  const from = (criteria?.from || '').trim().slice(0, 10);
+  const to = (criteria?.to || '').trim().slice(0, 10);
+  if (!from || !to) return false;
+  const today = toLocalIsoDate(now);
+  return from <= today && to >= today;
+}
+
+/** Montant compact pour la carte Live. */
+export function liveMontantLabel(amount: number, devise: string | null | undefined): string {
+  const cur = (devise || 'USD').trim().toUpperCase() || 'USD';
+  const n = Number(amount) || 0;
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) {
+    return `${formatNumberFr(n, { notation: 'compact', maximumFractionDigits: 2 })}\u00A0${cur}`;
+  }
+  if (abs >= 100_000) {
+    return `${formatNumberFr(n, { maximumFractionDigits: 0 })}\u00A0${cur}`;
+  }
+  return formatValeurFr(n, cur);
 }
 
 export function liveEcranKind(ecran: string | null | undefined): LiveEcranKind {

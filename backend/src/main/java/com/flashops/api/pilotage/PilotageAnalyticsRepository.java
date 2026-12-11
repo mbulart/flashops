@@ -762,6 +762,7 @@ public class PilotageAnalyticsRepository {
             + " AND ag.latitude <> 0 AND ag.longitude <> 0";
     var args = new ArrayList<>(scoped.args());
     args.add(safeMinutes);
+    String montantExpr = PilotageMoneySql.value("f", "montant", q);
     var sql =
         """
         SELECT f.operation_id,
@@ -785,7 +786,10 @@ public class PilotageAnalyticsRepository {
                  nullif(btrim(f.beneficiaire), ''),
                  nullif(btrim(f.telephone), ''),
                  ''
-               ) AS beneficiaire
+               ) AS beneficiaire,
+               coalesce("""
+            + montantExpr
+            + """, 0) AS montant
         """
             + scope.replace(
                 " FROM pilotage.fait_operation AS f",
@@ -814,7 +818,8 @@ public class PilotageAnalyticsRepository {
                 nullToEmpty(rs.getString("ecran")),
                 nullToEmpty(rs.getString("type_operation")),
                 nullToEmpty(rs.getString("expediteur")),
-                nullToEmpty(rs.getString("beneficiaire"))),
+                nullToEmpty(rs.getString("beneficiaire")),
+                money(rs, "montant")),
         args.toArray());
   }
 
@@ -2508,7 +2513,8 @@ public class PilotageAnalyticsRepository {
       String ecran,
       String typeOperation,
       String expediteur,
-      String beneficiaire) {}
+      String beneficiaire,
+      BigDecimal montant) {}
 
   public record ZoneActiviteRow(String code, String ville, long nb, BigDecimal montant) {}
 

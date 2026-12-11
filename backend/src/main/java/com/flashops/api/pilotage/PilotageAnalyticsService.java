@@ -53,6 +53,11 @@ public class PilotageAnalyticsService {
     validate(q);
     int safeMinutes = Math.min(Math.max(minutes, 1), 60);
     LocalDate today = LocalDate.now();
+    // Live uniquement si la période demandée couvre la date du jour.
+    if (!periodIncludesToday(q.from(), q.to(), today)) {
+      return new PilotageDtos.LiveMapTransactionsResponse(
+          java.time.OffsetDateTime.now().toString(), safeMinutes, List.of());
+    }
     // Couvre le passage minuit pour la fenêtre glissante.
     PilotageBundleQuery window =
         q.withPeriod(today.minusDays(1).toString(), today.toString());
@@ -74,7 +79,8 @@ public class PilotageAnalyticsService {
               row.ecran(),
               row.typeOperation(),
               row.expediteur(),
-              row.beneficiaire()));
+              row.beneficiaire(),
+              row.montant() == null ? BigDecimal.ZERO : row.montant()));
     }
     return new PilotageDtos.LiveMapTransactionsResponse(
         java.time.OffsetDateTime.now().toString(), safeMinutes, items);
@@ -799,6 +805,20 @@ public class PilotageAnalyticsService {
     }
     if (q.from() == null || q.to() == null || q.from().compareTo(q.to()) > 0) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "période invalide");
+    }
+  }
+
+  /** true si [from, to] (YYYY-MM-DD) contient {@code today}. */
+  private static boolean periodIncludesToday(String from, String to, LocalDate today) {
+    if (from == null || to == null || from.isBlank() || to.isBlank()) {
+      return false;
+    }
+    try {
+      LocalDate start = LocalDate.parse(from.trim().substring(0, Math.min(10, from.trim().length())));
+      LocalDate end = LocalDate.parse(to.trim().substring(0, Math.min(10, to.trim().length())));
+      return !today.isBefore(start) && !today.isAfter(end);
+    } catch (DateTimeParseException | StringIndexOutOfBoundsException ex) {
+      return false;
     }
   }
 }

@@ -694,6 +694,7 @@ function normalizeLiveMapTransactions(
       typeOperation: String(row['typeOperation'] ?? row['type_operation'] ?? ''),
       expediteur: String(row['expediteur'] ?? ''),
       beneficiaire: String(row['beneficiaire'] ?? ''),
+      montant: Number(row['montant'] ?? 0) || 0,
     };
   });
   return {

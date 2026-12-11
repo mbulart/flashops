@@ -3095,6 +3095,25 @@ fieldset:disabled .btn-primary {
     border-block-width: 1px;
   }
 }
+.map-live__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.18rem;
+}
+.map-live__id {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.01em;
+}
+.map-live__montant {
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-left: auto;
+}
 .map-live__agence {
   font-size: 0.78rem;
   font-weight: 700;
@@ -3195,6 +3214,14 @@ fieldset:disabled .btn-primary {
   --map-live-item-pad-y: 0.28rem;
   padding: var(--map-live-item-pad-y) 0.32rem;
   border-radius: 0.28rem;
+}
+.map-live--compact .map-live__top {
+  margin-bottom: 0.08rem;
+  gap: 0.25rem;
+}
+.map-live--compact .map-live__id,
+.map-live--compact .map-live__montant {
+  font-size: 0.55rem;
 }
 .map-live--compact .map-live__agence {
   font-size: 0.6rem;

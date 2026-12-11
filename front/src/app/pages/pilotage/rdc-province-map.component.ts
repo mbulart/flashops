@@ -26,7 +26,12 @@ import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
 import { PilotageLiveMapStore } from '../../core/services/pilotage-live-map.store';
-import { liveAgenceFp, liveEcranChipClass } from '../../shared/utils/live-map-ui';
+import {
+  criteriaIncludesToday,
+  liveAgenceFp,
+  liveEcranChipClass,
+  liveMontantLabel,
+} from '../../shared/utils/live-map-ui';
 
 /** Variantes d’orthographe → clé GeoJSON pliée. */
 const ALIASES: Record<string, string> = {
@@ -87,67 +92,75 @@ let africaCache: Promise<GeoJson> | null = null;
       @if (fullscreen()) {
         <div class="rdc-fs-hint">Touchez Réduire pour quitter</div>
       }
-      <aside
-        class="map-live"
-        [class.map-live--compact]="!fullscreen()"
-        aria-label="Transactions en direct"
-        (wheel)="onLiveWheel($event)"
-        (mouseenter)="setLiveHover(true)"
-        (mouseleave)="setLiveHover(false)"
-      >
-        <header class="map-live__head">
-          <span class="map-live__dot" aria-hidden="true"></span>
-          <div>
-            <strong>Live</strong>
-            <p>100 dernières · sans montant</p>
-          </div>
-        </header>
+      @if (liveEligible()) {
+        <aside
+          class="map-live"
+          [class.map-live--compact]="!fullscreen()"
+          aria-label="Transactions en direct"
+          (wheel)="onLiveWheel($event)"
+          (mouseenter)="setLiveHover(true)"
+          (mouseleave)="setLiveHover(false)"
+        >
+          <header class="map-live__head">
+            <span class="map-live__dot" aria-hidden="true"></span>
+            <div>
+              <strong>Live</strong>
+              <p>100 dernières</p>
+            </div>
+          </header>
           @if (!liveFeed().length) {
-          <div class="map-live__empty">{{ liveStatus() }}</div>
-        } @else {
-          <ul class="map-live__list" #liveList>
-            @for (tx of liveFeed(); track tx.operationId) {
-              <li
-                class="map-live__item"
-                [class.map-live__item--active]="tx.operationId === activeTxId()"
-                [class.map-live__item--open]="tx.operationId === selectedTxId()"
-                [class.map-live__item--enter]="isEntering(tx.operationId)"
-                (click)="toggleTxDetail(tx, $event)"
-              >
-                <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
-                <div class="map-live__fp">{{ agenceFp(tx) }}</div>
-                <div class="map-live__meta">
-                  @if (tx.produit) {
-                    <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
-                  }
-                  @if (tx.ecran) {
-                    <span [class]="ecranChipClass(tx.ecran)">{{ tx.ecran }}</span>
-                  }
-                  @if (tx.typeOperation) {
-                    <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
-                  }
-                </div>
-                <div class="map-live__parties">
-                  <span>Exp. {{ tx.expediteur || '—' }}</span>
-                  <span>Bén. {{ tx.beneficiaire || '—' }}</span>
-                </div>
-                @if (tx.operationId === selectedTxId()) {
-                  <div class="map-live__detail">
-                    <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                    <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
-                    <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
-                    <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
-                    <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
-                    <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
-                    <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
-                    <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+            <div class="map-live__empty">{{ liveStatus() }}</div>
+          } @else {
+            <ul class="map-live__list" #liveList>
+              @for (tx of liveFeed(); track tx.operationId) {
+                <li
+                  class="map-live__item"
+                  [class.map-live__item--active]="tx.operationId === activeTxId()"
+                  [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                  [class.map-live__item--enter]="isEntering(tx.operationId)"
+                  (click)="toggleTxDetail(tx, $event)"
+                >
+                  <div class="map-live__top">
+                    <span class="map-live__id">#{{ tx.operationId }}</span>
+                    <span class="map-live__montant">{{ montantLabel(tx.montant) }}</span>
                   </div>
-                }
-              </li>
-            }
-          </ul>
-        }
-      </aside>
+                  <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                  <div class="map-live__fp">{{ agenceFp(tx) }}</div>
+                  <div class="map-live__meta">
+                    @if (tx.produit) {
+                      <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
+                    }
+                    @if (tx.ecran) {
+                      <span [class]="ecranChipClass(tx.ecran)">{{ tx.ecran }}</span>
+                    }
+                    @if (tx.typeOperation) {
+                      <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
+                    }
+                  </div>
+                  <div class="map-live__parties">
+                    <span>Exp. {{ tx.expediteur || '—' }}</span>
+                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                  </div>
+                  @if (tx.operationId === selectedTxId()) {
+                    <div class="map-live__detail">
+                      <div><span class="k">Id</span><span class="v">{{ tx.operationId }}</span></div>
+                      <div><span class="k">Montant</span><span class="v">{{ montantLabel(tx.montant) }}</span></div>
+                      <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
+                      <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
+                      <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
+                      <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
+                      <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
+                      <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
+                      <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
+                      <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </aside>
+      }
       <div #host class="rdc-map"></div>
     </div>
   `,
@@ -439,6 +452,14 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   readonly ecranChipClass = liveEcranChipClass;
   readonly agenceFp = liveAgenceFp;
 
+  liveEligible(): boolean {
+    return criteriaIncludesToday(this.criteria);
+  }
+
+  montantLabel(amount: number): string {
+    return liveMontantLabel(amount, this.criteria?.devise || this.devise);
+  }
+
   isEntering(operationId: number): boolean {
     return this.liveStore.isEntering(operationId);
   }
@@ -639,6 +660,17 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private attachLiveFeed(): void {
     this.ensurePulseLayer();
     if (this.fullscreen()) this.loadAgencyDots();
+    if (!criteriaIncludesToday(this.criteria)) {
+      if (this.liveAttached) {
+        this.liveStore.detach();
+        this.liveAttached = false;
+      } else {
+        this.liveStore.syncCriteria(this.criteria);
+      }
+      this.clearActivePulse();
+      this.lastPulsedId = null;
+      return;
+    }
     if (!this.liveAttached) {
       this.liveStore.attach(this.criteria);
       this.liveAttached = true;
