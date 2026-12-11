@@ -186,19 +186,58 @@ let africaCache: Promise<GeoJson> | null = null;
       .rdc-toolbar--fs {
         z-index: 1200;
       }
+      :host ::ng-deep .rdc-province-label-icon,
       :host ::ng-deep .rdc-agency-dot-icon {
         background: transparent;
         border: none;
       }
+      :host ::ng-deep .rdc-province-label {
+        display: inline-block;
+        transform: translate(-50%, -50%);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        line-height: 1.1;
+        color: var(--text-primary, #111);
+        white-space: nowrap;
+        pointer-events: none;
+        text-shadow:
+          0 0 0.35rem var(--card-bg, #fff),
+          0 0 0.2rem var(--card-bg, #fff),
+          0 1px 1px rgba(0, 0, 0, 0.25);
+      }
+      :host ::ng-deep .rdc-agency-pin {
+        position: relative;
+        width: 0;
+        height: 0;
+      }
       :host ::ng-deep .rdc-agency-dot {
+        position: absolute;
+        left: -3px;
+        top: -3px;
         width: 6px;
         height: 6px;
-        margin-left: -3px;
-        margin-top: -3px;
         border-radius: 999px;
         background: #ffd500;
         border: 1px solid rgba(17, 17, 17, 0.35);
         box-shadow: 0 0 0 1px rgba(255, 213, 0, 0.35);
+      }
+      :host ::ng-deep .rdc-agency-name {
+        position: absolute;
+        left: 5px;
+        top: -6px;
+        max-width: 6.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.52rem;
+        font-weight: 600;
+        line-height: 1.1;
+        color: var(--text-primary, #111);
+        pointer-events: none;
+        text-shadow:
+          0 0 0.25rem var(--card-bg, #fff),
+          0 0 0.15rem var(--card-bg, #fff);
       }
       :host ::ng-deep .rdc-tx-pulse-icon {
         background: transparent;
@@ -367,6 +406,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private layer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private agencyDotsLayer?: L.LayerGroup;
+  private provinceLabelsLayer?: L.LayerGroup;
   private activePulseMarker?: L.Marker;
   private byKey = new Map<string, ProvinceStat>();
   private sizeTimer?: ReturnType<typeof setTimeout>;
@@ -460,9 +500,40 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
           });
         },
       }).addTo(this.map);
+      this.renderProvinceLabels();
       this.fitRdc();
       requestAnimationFrame(() => this.fitRdc());
       this.attachLiveFeed();
+    });
+  }
+
+  /** Noms de provinces centrés sur chaque polygone. */
+  private renderProvinceLabels(): void {
+    if (!this.map || !this.layer) return;
+    this.provinceLabelsLayer?.clearLayers();
+    if (this.provinceLabelsLayer && this.map.hasLayer(this.provinceLabelsLayer)) {
+      this.map.removeLayer(this.provinceLabelsLayer);
+    }
+    this.provinceLabelsLayer = L.layerGroup().addTo(this.map);
+    this.layer.eachLayer((lyr) => {
+      const feature = (lyr as L.Layer & { feature?: GeoJsonFeature }).feature;
+      const rawName = String(feature?.properties?.['name'] ?? '').trim();
+      if (!rawName) return;
+      const path = lyr as L.Polygon;
+      if (typeof path.getBounds !== 'function') return;
+      const center = path.getBounds().getCenter();
+      const label = provinceLabel(rawName);
+      L.marker(center, {
+        icon: L.divIcon({
+          className: 'rdc-province-label-icon',
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+          html: `<span class="rdc-province-label">${escapeHtml(label)}</span>`,
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 150,
+      }).addTo(this.provinceLabelsLayer!);
     });
   }
 
@@ -611,21 +682,27 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (!this.map) return;
     this.clearAgencyDots();
     this.agencyDotsLayer = L.layerGroup().addTo(this.map);
-    const icon = L.divIcon({
-      className: 'rdc-agency-dot-icon',
-      iconSize: [6, 6],
-      iconAnchor: [3, 3],
-      html: '<div class="rdc-agency-dot"></div>',
-    });
     for (const p of points) {
       const lat = Number(p.latitude);
       const lng = Number(p.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) continue;
+      const name = (p.nom || p.codeAgence || '').trim();
+      const short = name.length > 22 ? `${name.slice(0, 21)}…` : name;
+      const labelHtml = short
+        ? `<span class="rdc-agency-name">${escapeHtml(short)}</span>`
+        : '';
+      const icon = L.divIcon({
+        className: 'rdc-agency-dot-icon',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        html: `<div class="rdc-agency-pin"><div class="rdc-agency-dot"></div>${labelHtml}</div>`,
+      });
       L.marker([lat, lng], {
         icon,
         interactive: false,
         keyboard: false,
         zIndexOffset: 200,
+        title: name || undefined,
       }).addTo(this.agencyDotsLayer);
     }
   }
@@ -700,6 +777,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (this.sizeTimer != null) clearTimeout(this.sizeTimer);
     this.pulseLayer = undefined;
     this.agencyDotsLayer = undefined;
+    this.provinceLabelsLayer = undefined;
     this.activePulseMarker = undefined;
     this.map?.remove();
     this.map = undefined;
@@ -826,6 +904,15 @@ function loadGeo(
 function blurPath(layer: L.Layer): void {
   const el = (layer as L.Path).getElement();
   if (el instanceof SVGElement || el instanceof HTMLElement) el.blur();
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function fold(value: string): string {
