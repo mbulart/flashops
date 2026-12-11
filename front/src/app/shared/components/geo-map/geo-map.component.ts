@@ -27,6 +27,10 @@ import { PilotageService } from '../../../core/services/pilotage.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
 import { LiveMapFeedController } from '../../utils/live-map-feed';
+import { agencyPinLegendLabel, liveEcranChipClass } from '../../utils/live-map-ui';
+import { ThemeService } from '../../../core/services/theme.service';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 
 type MapEngine = 'google' | 'leaflet';
 
@@ -78,12 +82,19 @@ type MapEngine = 'google' | 'leaflet';
           } @else {
             <ul class="map-live__list">
               @for (tx of liveFeed(); track tx.operationId) {
-                <li class="map-live__item">
+                <li
+                  class="map-live__item"
+                  [class.map-live__item--active]="tx.operationId === activeTxId()"
+                  [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                  (click)="toggleTxDetail(tx, $event)"
+                >
                   <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
                   <div class="map-live__meta">
-                    <span>{{ tx.produit || '—' }}</span>
+                    @if (tx.produit) {
+                      <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
+                    }
                     @if (tx.ecran) {
-                      <span class="map-live__chip">{{ tx.ecran }}</span>
+                      <span [class]="ecranChipClass(tx.ecran)">{{ tx.ecran }}</span>
                     }
                     @if (tx.typeOperation) {
                       <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
@@ -93,6 +104,18 @@ type MapEngine = 'google' | 'leaflet';
                     <span>Exp. {{ tx.expediteur || '—' }}</span>
                     <span>Bén. {{ tx.beneficiaire || '—' }}</span>
                   </div>
+                  @if (tx.operationId === selectedTxId()) {
+                    <div class="map-live__detail">
+                      <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
+                      <div><span class="k">C. ag.</span><span class="v">{{ tx.codeAgence || '—' }}</span></div>
+                      <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
+                      <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
+                      <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
+                      <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
+                      <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
+                      <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                    </div>
+                  }
                 </li>
               }
             </ul>
@@ -104,7 +127,7 @@ type MapEngine = 'google' | 'leaflet';
       }
       @if (!staticPin && points.length && showCategoryLegend) {
         <div class="geo-map-legend" aria-label="Légende des couleurs par catégorie">
-          @for (item of pinCategoryLegend; track item.label) {
+          @for (item of visiblePinCategoryLegend(); track item.label) {
             <span class="geo-map-legend__item">
               <span
                 class="geo-map-swatch"
@@ -376,7 +399,7 @@ type MapEngine = 'google' | 'leaflet';
       .geo-map-legend__label {
         font-size: 0.7rem;
         font-weight: 600;
-        color: color-mix(in srgb, var(--text-color, #111) 78%, transparent);
+        color: color-mix(in srgb, var(--text-primary, #111) 82%, transparent);
       }
       .geo-map-legend__sep {
         width: 1px;
@@ -442,19 +465,7 @@ type MapEngine = 'google' | 'leaflet';
         height: 1.45rem;
         object-fit: contain;
       }
-      :host ::ng-deep .geo-brand-pin--missing .geo-brand-pin__mark,
-      :host ::ng-deep .geo-hex-icon--missing {
-        animation: geo-pin-blink 1s ease-in-out infinite;
-      }
-      @keyframes geo-pin-blink {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0.22;
-        }
-      }
+      /* Présence : plus de blink — seules les pulses Live clignotent. */
       :host ::ng-deep .geo-brand-pin__label {
         max-width: 11rem;
         padding: 0.18rem 0.55rem;
@@ -538,12 +549,12 @@ type MapEngine = 'google' | 'leaflet';
       :host ::ng-deep .geo-tx-pulse-icon {
         background: transparent;
         border: none;
+        margin: 0 !important;
+        padding: 0 !important;
       }
       :host ::ng-deep .geo-tx-pulse {
         width: 18px;
         height: 18px;
-        margin-left: -9px;
-        margin-top: -9px;
         border-radius: 999px;
         background: #ff0000;
         box-shadow:
@@ -613,6 +624,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private readonly gmapsLoader = inject(GoogleMapsLoaderService);
   private readonly zone = inject(NgZone);
   private readonly pilotage = inject(PilotageService);
+  private readonly theme = inject(ThemeService);
+  private readonly http = inject(HttpClient);
 
   readonly fullscreen = signal(false);
   readonly engine = signal<MapEngine>('leaflet');
@@ -620,8 +633,9 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly heatColor = mapHeatColor;
   readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
   readonly liveStatus = signal('Chargement des transactions…');
-  /** Légende des fonds de pin (même règles que resolveAgencyPinStyle). */
-  readonly pinCategoryLegend = AGENCY_PIN_CATEGORY_LEGEND;
+  readonly activeTxId = signal<number | null>(null);
+  readonly selectedTxId = signal<number | null>(null);
+  readonly ecranChipClass = liveEcranChipClass;
 
   get showCategoryLegend(): boolean {
     return !!(this.pinIconUrl || this.pinIconDarkUrl);
@@ -631,11 +645,20 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     return !!this.criteria && !this.staticPin && !this.pickMode && !this.compactChrome;
   }
 
+  /** Légende filtrée : uniquement les catégories présentes sur la carte. */
+  visiblePinCategoryLegend(): ReadonlyArray<{ label: string; color: string; bordered?: boolean }> {
+    const present = new Set(
+      (this.points || []).map((p) => agencyPinLegendLabel(p.categorie))
+    );
+    return AGENCY_PIN_CATEGORY_LEGEND.filter((item) => present.has(item.label));
+  }
+
   private fsPrevBodyOverflow = '';
   private leafletMap?: L.Map;
   private leafletTiles?: L.TileLayer;
   private leafletTilesLite?: L.TileLayer;
   private leafletLayer?: L.LayerGroup;
+  private africaLayer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private activePulseMarker?: L.Marker;
   private googlePulseMarker?: google.maps.Marker;
@@ -826,6 +849,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       } catch {
         /* ignore */
       }
+      this.africaLayer = undefined;
       this.leafletMap = undefined;
       this.leafletTiles = undefined;
       this.leafletLayer = undefined;
@@ -904,6 +928,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private stopLiveFeed(): void {
     this.liveCtrl.stop();
     this.clearActivePulse();
+    this.activeTxId.set(null);
+    this.selectedTxId.set(null);
     if (this.liveHover) {
       this.setLiveHover(false);
     }
@@ -918,12 +944,18 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
   }
 
+  toggleTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
+    ev?.stopPropagation();
+    this.selectedTxId.update((id) => (id === tx.operationId ? null : tx.operationId));
+  }
+
   private revealLiveTx(tx: PilotageLiveMapTransaction): void {
     if (this.destroyed || !this.liveEnabled) return;
     this.liveFeed.update((prev) =>
       [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
     );
     this.pulseAgency(tx.latitude!, tx.longitude!);
+    this.activeTxId.set(tx.operationId);
   }
 
   private clearActivePulse(): void {
@@ -971,6 +1003,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
           strokeColor: '#ff0000',
           strokeWeight: 2,
           strokeOpacity: 0.55,
+          anchor: new google.maps.Point(0, 0),
         },
       });
     }
@@ -1088,6 +1121,47 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }, 1500);
 
     this.leafletLayer = L.layerGroup().addTo(this.leafletMap);
+    if (!this.staticPin && !this.pickMode && !this.compactChrome) {
+      void this.loadAfricaMask();
+    }
+  }
+
+  /** Grise l’Afrique hors RDC pour garder la RDC (tuiles) lisible. */
+  private async loadAfricaMask(): Promise<void> {
+    if (!this.leafletMap || this.africaLayer) return;
+    try {
+      const geo = await firstValueFrom(this.http.get<GeoJsonLike>('/africa.geojson'));
+      if (!this.leafletMap || this.destroyed) return;
+      this.africaLayer = L.geoJSON(geo as never, {
+        interactive: false,
+        style: (feature) => this.africaCountryStyle(feature),
+      });
+      this.africaLayer.addTo(this.leafletMap);
+      this.africaLayer.bringToBack();
+      this.leafletTilesLite?.bringToBack();
+    } catch {
+      /* silent — carte utilisable sans masque */
+    }
+  }
+
+  private africaCountryStyle(feature: unknown): L.PathOptions {
+    const dark = this.theme.mode() === 'dark';
+    if (isLikelyDrcCountry(feature)) {
+      return {
+        interactive: false,
+        stroke: false,
+        fill: false,
+        fillOpacity: 0,
+        opacity: 0,
+      };
+    }
+    return {
+      interactive: false,
+      color: dark ? '#1f2937' : '#9ca3af',
+      weight: 0.5,
+      fillColor: dark ? '#030712' : '#b7bcc4',
+      fillOpacity: dark ? 0.72 : 0.55,
+    };
   }
 
   /** Gel de la vue courante pendant zoom/pan : capture canvas des tuiles déjà CORS. */
@@ -1418,7 +1492,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         zIndex: missing ? 2000 : Math.round(intensity * 1000),
         icon,
         title: p.label,
-        animation: missing ? google.maps.Animation.BOUNCE : undefined,
+        animation: undefined,
       });
       if (!this.staticPin) {
         marker.addListener('click', () => {
@@ -1849,4 +1923,28 @@ function escapeHtml(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+type GeoJsonLike = { type?: string; features?: unknown[] };
+
+/** Identifie la RDC dans africa.geojson (properties souvent vides). */
+function isLikelyDrcCountry(feature: unknown): boolean {
+  try {
+    const layer = L.geoJSON(feature as never);
+    const b = layer.getBounds();
+    if (!b.isValid()) return false;
+    const c = b.getCenter();
+    const latSpan = b.getNorth() - b.getSouth();
+    const lngSpan = b.getEast() - b.getWest();
+    return (
+      c.lat > -5.5 &&
+      c.lat < 2.5 &&
+      c.lng > 20 &&
+      c.lng < 28.5 &&
+      latSpan > 10 &&
+      lngSpan > 10
+    );
+  } catch {
+    return false;
+  }
 }

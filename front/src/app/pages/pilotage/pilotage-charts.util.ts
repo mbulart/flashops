@@ -579,6 +579,7 @@ export function buildPilotageProductDonut(
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      color: dark ? '#f3f4f6' : '#111111',
       layout: { padding: many ? 4 : 8 },
       plugins: {
         legend: {
@@ -592,6 +593,7 @@ export function buildPilotageProductDonut(
               const chartLabels = chart.data.labels ?? [];
               const data = (ds?.data ?? []).map((v) => Number(v) || 0);
               const sum = data.reduce((s, v) => s + v, 0);
+              const labelColor = dark ? '#f3f4f6' : '#111111';
               return chartLabels.map((raw, i) => {
                 const value = data[i] ?? 0;
                 const share = formatSharePct(value, sum);
@@ -600,6 +602,8 @@ export function buildPilotageProductDonut(
                   text,
                   fillStyle: colors[i] ?? '#6b7280',
                   strokeStyle: dark ? '#1e1e1e' : '#fff',
+                  fontColor: labelColor,
+                  color: labelColor,
                   lineWidth: 1,
                   hidden: !chart.getDataVisibility(i),
                   index: i,
@@ -667,6 +671,7 @@ export function buildPilotageProductBar(
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
+      color: dark ? '#f3f4f6' : '#111111',
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -690,13 +695,13 @@ export function buildPilotageProductBar(
       scales: {
         x: {
           grid: { color: dark ? 'rgba(255, 213, 0, 0.08)' : GRID_LIGHT },
-          ticks: { font: { size: 10 }, color: dark ? '#d1d5db' : '#374151' },
+          ticks: { font: { size: 10 }, color: dark ? '#e5e7eb' : '#374151' },
         },
         y: {
           grid: { display: false },
           ticks: {
             font: { size: top.length > 14 ? 9 : 10 },
-            color: dark ? '#d1d5db' : '#374151',
+            color: dark ? '#f3f4f6' : '#111111',
             autoSkip: false,
           },
         },
@@ -805,6 +810,15 @@ export function buildPilotageProductLinesChart(
             usePointStyle: true,
             pointStyle: 'circle',
             padding: 10,
+            generateLabels(chart) {
+              const labelColor = dark ? '#f3f4f6' : '#111111';
+              const base = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+              return base.map((item) => ({
+                ...item,
+                fontColor: labelColor,
+                color: labelColor,
+              }));
+            },
           },
         },
         tooltip: {

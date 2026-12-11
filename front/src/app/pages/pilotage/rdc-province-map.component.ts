@@ -26,6 +26,7 @@ import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
 import { LiveMapFeedController } from '../../shared/utils/live-map-feed';
+import { liveEcranChipClass } from '../../shared/utils/live-map-ui';
 
 /** Variantes d’orthographe → clé GeoJSON pliée. */
 const ALIASES: Record<string, string> = {
@@ -99,12 +100,19 @@ let africaCache: Promise<GeoJson> | null = null;
         } @else {
           <ul class="map-live__list" #liveList>
             @for (tx of liveFeed(); track tx.operationId) {
-              <li class="map-live__item">
+              <li
+                class="map-live__item"
+                [class.map-live__item--active]="tx.operationId === activeTxId()"
+                [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                (click)="toggleTxDetail(tx, $event)"
+              >
                 <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
                 <div class="map-live__meta">
-                  <span>{{ tx.produit || '—' }}</span>
+                  @if (tx.produit) {
+                    <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
+                  }
                   @if (tx.ecran) {
-                    <span class="map-live__chip">{{ tx.ecran }}</span>
+                    <span [class]="ecranChipClass(tx.ecran)">{{ tx.ecran }}</span>
                   }
                   @if (tx.typeOperation) {
                     <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
@@ -114,6 +122,18 @@ let africaCache: Promise<GeoJson> | null = null;
                   <span>Exp. {{ tx.expediteur || '—' }}</span>
                   <span>Bén. {{ tx.beneficiaire || '—' }}</span>
                 </div>
+                @if (tx.operationId === selectedTxId()) {
+                  <div class="map-live__detail">
+                    <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
+                    <div><span class="k">C. ag.</span><span class="v">{{ tx.codeAgence || '—' }}</span></div>
+                    <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
+                    <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
+                    <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
+                    <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
+                    <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
+                    <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                  </div>
+                }
               </li>
             }
           </ul>
@@ -181,12 +201,12 @@ let africaCache: Promise<GeoJson> | null = null;
       :host ::ng-deep .rdc-tx-pulse-icon {
         background: transparent;
         border: none;
+        margin: 0 !important;
+        padding: 0 !important;
       }
       :host ::ng-deep .rdc-tx-pulse {
         width: 18px;
         height: 18px;
-        margin-left: -9px;
-        margin-top: -9px;
         border-radius: 999px;
         background: #ff0000;
         box-shadow:
@@ -362,6 +382,9 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   readonly fullscreen = signal(false);
   readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
   readonly liveStatus = signal('Chargement des transactions…');
+  readonly activeTxId = signal<number | null>(null);
+  readonly selectedTxId = signal<number | null>(null);
+  readonly ecranChipClass = liveEcranChipClass;
 
   @HostBinding('class.rdc-host--expanded')
   get hostExpanded(): boolean {
@@ -529,6 +552,8 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.geoSub?.unsubscribe();
     this.geoSub = undefined;
     this.clearActivePulse();
+    this.activeTxId.set(null);
+    this.selectedTxId.set(null);
     this.pulseLayer?.clearLayers();
     this.clearAgencyDots();
     if (this.liveHover && this.map) {
@@ -594,12 +619,18 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     }
   }
 
+  toggleTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
+    ev?.stopPropagation();
+    this.selectedTxId.update((id) => (id === tx.operationId ? null : tx.operationId));
+  }
+
   private revealLiveTx(tx: PilotageLiveMapTransaction): void {
     if (!this.map) return;
     this.liveFeed.update((prev) =>
       [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
     );
     this.pulseAgency(tx.latitude!, tx.longitude!);
+    this.activeTxId.set(tx.operationId);
   }
 
   private clearActivePulse(): void {
@@ -609,7 +640,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.activePulseMarker = undefined;
   }
 
-  /** Pulse rouge clignotant jusqu’à la prochaine transaction. */
+  /** Pulse rouge centré sur le point, jusqu’à la prochaine transaction. */
   private pulseAgency(lat: number, lng: number): void {
     if (!this.map) return;
     this.ensurePulseLayer();
