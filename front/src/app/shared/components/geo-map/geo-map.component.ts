@@ -54,21 +54,60 @@ type MapEngine = 'google' | 'leaflet';
       @if (engine() === 'google' && !compactChrome && !fullscreen()) {
         <div class="geo-map-provider geo-map-provider--google">Google Maps</div>
       }
-      @if (!staticPin && !ringColor && points.length && presenceMode) {
-        <div class="geo-map-legend">
-          <span class="geo-map-swatch geo-map-swatch--present"></span>
-          <span class="small text-muted">Dans le résultat</span>
-          <span class="geo-map-swatch geo-map-swatch--missing"></span>
-          <span class="small text-muted">Sans opération</span>
+      @if (!staticPin && points.length && showCategoryLegend) {
+        <div class="geo-map-legend" aria-label="Légende des couleurs par catégorie">
+          @for (item of pinCategoryLegend; track item.label) {
+            <span class="geo-map-legend__item">
+              <span
+                class="geo-map-swatch"
+                [class.geo-map-swatch--bordered]="item.bordered"
+                [style.background]="item.color"
+              ></span>
+              <span class="geo-map-legend__label">{{ item.label }}</span>
+            </span>
+          }
+          @if (!ringColor && presenceMode) {
+            <span class="geo-map-legend__sep" aria-hidden="true"></span>
+            <span class="geo-map-legend__item">
+              <span class="geo-map-swatch geo-map-swatch--present"></span>
+              <span class="geo-map-legend__label">Dans le résultat</span>
+            </span>
+            <span class="geo-map-legend__item">
+              <span class="geo-map-swatch geo-map-swatch--missing"></span>
+              <span class="geo-map-legend__label">Sans opération</span>
+            </span>
+          } @else if (!ringColor) {
+            <span class="geo-map-legend__sep" aria-hidden="true"></span>
+            <span class="geo-map-legend__item geo-map-legend__item--heat">
+              <span class="geo-map-legend__label">{{ activityMetric === 'volume' ? 'Volume' : 'Valeur' }}</span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.08)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.35)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.65)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(1)"></span>
+            </span>
+          }
         </div>
       } @else if (!staticPin && !ringColor && points.length) {
-        <div class="geo-map-legend">
-          <span class="small text-muted">{{ activityMetric === 'volume' ? 'Volume faible' : 'Valeur faible' }}</span>
-          <span class="geo-map-swatch" [style.background]="heatColor(0.08)"></span>
-          <span class="geo-map-swatch" [style.background]="heatColor(0.35)"></span>
-          <span class="geo-map-swatch" [style.background]="heatColor(0.65)"></span>
-          <span class="geo-map-swatch" [style.background]="heatColor(1)"></span>
-          <span class="small text-muted">{{ activityMetric === 'volume' ? 'Volume fort' : 'Valeur forte' }}</span>
+        <div class="geo-map-legend" aria-label="Légende d’intensité">
+          @if (presenceMode) {
+            <span class="geo-map-legend__item">
+              <span class="geo-map-swatch geo-map-swatch--present"></span>
+              <span class="geo-map-legend__label">Dans le résultat</span>
+            </span>
+            <span class="geo-map-legend__item">
+              <span class="geo-map-swatch geo-map-swatch--missing"></span>
+              <span class="geo-map-legend__label">Sans opération</span>
+            </span>
+          } @else {
+            <span class="geo-map-legend__item geo-map-legend__item--heat">
+              <span class="geo-map-legend__label">{{ activityMetric === 'volume' ? 'Volume faible' : 'Valeur faible' }}</span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.08)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.35)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(0.65)"></span>
+              <span class="geo-map-swatch" [style.background]="heatColor(1)"></span>
+              <span class="geo-map-legend__label">{{ activityMetric === 'volume' ? 'Volume fort' : 'Valeur forte' }}</span>
+            </span>
+          }
         </div>
       }
       @if (!tilesReady()) {
@@ -241,7 +280,7 @@ type MapEngine = 'google' | 'leaflet';
       .geo-map-provider {
         position: absolute;
         left: 0.65rem;
-        bottom: 0.65rem;
+        top: 0.65rem;
         z-index: 1000;
         padding: 0.2rem 0.5rem;
         border-radius: 0.3rem;
@@ -254,17 +293,58 @@ type MapEngine = 'google' | 'leaflet';
         color: #1a73e8;
       }
       .geo-map-legend {
+        position: absolute;
+        left: 0.65rem;
+        right: 0.65rem;
+        bottom: 0.65rem;
+        z-index: 1000;
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 0.35rem;
-        margin-bottom: 0.5rem;
+        gap: 0.4rem 0.65rem;
+        max-height: 42%;
+        overflow: auto;
+        padding: 0.45rem 0.65rem;
+        border-radius: 0.45rem;
+        border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 70%, transparent);
+        background: color-mix(in srgb, var(--card-bg, #fff) 92%, transparent);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+        pointer-events: none;
+      }
+      .geo-map-shell--fullscreen .geo-map-legend {
+        bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+        left: max(0.85rem, env(safe-area-inset-left, 0px));
+        right: max(0.85rem, env(safe-area-inset-right, 0px));
+      }
+      .geo-map-legend__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        white-space: nowrap;
+      }
+      .geo-map-legend__item--heat {
+        gap: 0.25rem;
+      }
+      .geo-map-legend__label {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: color-mix(in srgb, var(--text-color, #111) 78%, transparent);
+      }
+      .geo-map-legend__sep {
+        width: 1px;
+        align-self: stretch;
+        min-height: 0.9rem;
+        background: color-mix(in srgb, var(--card-border, #ccc) 80%, transparent);
       }
       .geo-map-swatch {
         width: 0.85rem;
         height: 0.85rem;
-        border-radius: 3px;
+        border-radius: 999px;
         border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 70%, transparent);
+        flex: 0 0 auto;
+      }
+      .geo-map-swatch--bordered {
+        border-color: #94a3b8;
       }
       .geo-map-swatch--present {
         background: #16a34a;
@@ -448,6 +528,12 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly engine = signal<MapEngine>('leaflet');
   readonly tilesReady = signal(false);
   readonly heatColor = mapHeatColor;
+  /** Légende des fonds de pin (même règles que resolveAgencyPinStyle). */
+  readonly pinCategoryLegend = AGENCY_PIN_CATEGORY_LEGEND;
+
+  get showCategoryLegend(): boolean {
+    return !!(this.pinIconUrl || this.pinIconDarkUrl);
+  }
 
   private fsPrevBodyOverflow = '';
   private leafletMap?: L.Map;
@@ -1396,6 +1482,24 @@ type BrandPinSpec = {
   compact: boolean;
   missing: boolean;
 };
+
+/** Entrées de légende = couleurs de fond des pins (ordre d’affichage). */
+const AGENCY_PIN_CATEGORY_LEGEND: ReadonlyArray<{
+  label: string;
+  color: string;
+  bordered?: boolean;
+}> = [
+  { label: 'CFC', color: '#ffffff', bordered: true },
+  { label: 'SAG WU', color: '#ea580c' },
+  { label: 'BGFI', color: '#16a34a' },
+  { label: 'POINT', color: '#7c3aed' },
+  { label: 'X1', color: '#38bdf8' },
+  { label: 'X3', color: '#4f46e5' },
+  { label: 'X2 / X4 / X5', color: '#0d9488' },
+  { label: 'NEW MIND / RZ', color: '#d97706' },
+  { label: 'Agrégateurs', color: '#db2777' },
+  { label: 'Autres', color: '#1e3a5f' },
+];
 
 function resolveAgencyPinStyle(categorie: string | undefined): {
   useDarkLogo: boolean;
