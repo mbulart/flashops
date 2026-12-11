@@ -87,7 +87,7 @@ let africaCache: Promise<GeoJson> | null = null;
           <header class="rdc-live__head">
             <span class="rdc-live__dot" aria-hidden="true"></span>
             <div>
-              <strong>Live · 5 min</strong>
+              <strong>Live</strong>
               <p>100 dernières · sans montant</p>
             </div>
           </header>
@@ -308,30 +308,38 @@ let africaCache: Promise<GeoJson> | null = null;
         border: none;
       }
       :host ::ng-deep .rdc-tx-pulse {
-        width: 16px;
-        height: 16px;
-        margin-left: -8px;
-        margin-top: -8px;
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+        margin-top: -9px;
         border-radius: 999px;
-        background: #ef4444;
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+        background: #ff0000;
+        box-shadow:
+          0 0 0 0 rgba(255, 0, 0, 0.85),
+          0 0 10px 2px rgba(255, 0, 0, 0.9);
         animation: rdc-tx-pulse 1.1s ease-out infinite;
       }
       @keyframes rdc-tx-pulse {
         0% {
-          transform: scale(0.7);
+          transform: scale(0.65);
           opacity: 1;
-          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+          box-shadow:
+            0 0 0 0 rgba(255, 0, 0, 0.95),
+            0 0 8px 2px rgba(255, 0, 0, 1);
         }
         70% {
-          transform: scale(1.35);
-          opacity: 0.85;
-          box-shadow: 0 0 0 14px rgba(239, 68, 68, 0);
+          transform: scale(1.45);
+          opacity: 0.9;
+          box-shadow:
+            0 0 0 16px rgba(255, 0, 0, 0),
+            0 0 18px 4px rgba(255, 0, 0, 0.35);
         }
         100% {
-          transform: scale(0.7);
+          transform: scale(0.65);
           opacity: 1;
-          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+          box-shadow:
+            0 0 0 0 rgba(255, 0, 0, 0),
+            0 0 8px 2px rgba(255, 0, 0, 1);
         }
       }
       .rdc-btn {
@@ -543,6 +551,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       }).addTo(this.map);
       this.fitRdc();
       requestAnimationFrame(() => this.fitRdc());
+      this.startLiveFeed();
     });
   }
 
@@ -592,9 +601,18 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (on) {
       this.expanded.set(true);
       document.body.classList.add('geo-map-fs-open');
+      this.liveFeed.set([]);
+      this.liveStatus.set('Chargement des transactions…');
       this.startLiveFeed();
     } else {
-      this.stopLiveFeed();
+      // Garde le pulse actif hors plein écran ; retire seulement le panneau / points.
+      this.clearAgencyDots();
+      this.liveFeed.set([]);
+      if (this.liveHover && this.map) {
+        this.map.scrollWheelZoom.enable();
+        this.map.dragging.enable();
+        this.liveHover = false;
+      }
       if (!document.querySelector('app-geo-map .geo-map-shell--fullscreen')) {
         document.body.classList.remove('geo-map-fs-open');
       }
@@ -628,12 +646,14 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   private startLiveFeed(): void {
     this.stopLiveFeed(false);
-    this.liveFeed.set([]);
-    this.liveStatus.set('Chargement des transactions…');
+    if (this.fullscreen()) {
+      this.liveFeed.set([]);
+      this.liveStatus.set('Chargement des transactions…');
+    }
     this.scheduledIds.clear();
     this.liveReplayEpoch0 = null;
     this.ensurePulseLayer();
-    this.loadAgencyDots();
+    if (this.fullscreen()) this.loadAgencyDots();
     this.fetchAndScheduleLive();
     this.livePollTimer = setInterval(() => this.fetchAndScheduleLive(), 20_000);
   }
@@ -665,7 +685,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   private loadAgencyDots(): void {
-    if (!this.map) return;
+    if (!this.map || !this.fullscreen()) return;
     this.geoSub?.unsubscribe();
     this.geoSub = this.pilotage.listAllGeoAgences().subscribe({
       next: (points) => {
@@ -723,11 +743,11 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   private fetchAndScheduleLive(): void {
     const criteria = this.criteria;
-    if (!criteria || !this.fullscreen()) return;
+    if (!criteria || !this.map) return;
     this.liveSub?.unsubscribe();
     this.liveSub = this.pilotage.loadLiveMapTransactions(criteria, 5).subscribe({
       next: (data) => {
-        if (!this.fullscreen()) return;
+        if (!this.map) return;
         const items = (data.items ?? []).filter(
           (tx) =>
             tx.operationId > 0 &&
@@ -738,15 +758,15 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
             Number.isFinite(tx.longitude)
         );
         if (!items.length) {
-          if (!this.liveFeed().length) {
-            this.liveStatus.set('Aucune transaction géolocalisée sur les 5 dernières minutes');
+          if (this.fullscreen() && !this.liveFeed().length) {
+            this.liveStatus.set('Aucune transaction géolocalisée récente');
           }
           return;
         }
         this.scheduleLiveBatch(items);
       },
       error: () => {
-        if (!this.liveFeed().length) {
+        if (this.fullscreen() && !this.liveFeed().length) {
           this.liveStatus.set('Flux live indisponible');
         }
       },
@@ -780,7 +800,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
     for (const [delayMs, batch] of byDelay) {
       const timer = setTimeout(() => {
-        if (!this.fullscreen()) return;
+        if (!this.map) return;
         for (const tx of batch) this.revealLiveTx(tx);
       }, delayMs);
       this.liveTimers.push(timer);
@@ -788,9 +808,11 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   }
 
   private revealLiveTx(tx: PilotageLiveMapTransaction): void {
-    this.liveFeed.update((prev) =>
-      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
-    );
+    if (this.fullscreen()) {
+      this.liveFeed.update((prev) =>
+        [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
+      );
+    }
     this.pulseAgency(tx.latitude!, tx.longitude!);
   }
 
@@ -808,8 +830,8 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.clearActivePulse();
     const icon = L.divIcon({
       className: 'rdc-tx-pulse-icon',
-      iconSize: [16, 16],
-      iconAnchor: [8, 8],
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
       html: '<div class="rdc-tx-pulse"></div>',
     });
     const marker = L.marker([lat, lng], {
@@ -835,6 +857,9 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (changes['zones'] || changes['metric'] || changes['devise']) {
       this.rebuild();
       this.layer?.setStyle((feature) => this.styleOf(feature));
+    }
+    if (changes['criteria'] && this.map) {
+      this.startLiveFeed();
     }
   }
 
