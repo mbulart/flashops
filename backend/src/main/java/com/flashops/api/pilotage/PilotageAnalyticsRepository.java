@@ -787,9 +787,11 @@ public class PilotageAnalyticsRepository {
                  nullif(btrim(f.telephone), ''),
                  ''
                ) AS beneficiaire,
-               coalesce("""
+               coalesce(
+        """
             + montantExpr
-            + """, 0) AS montant
+            + """
+                 , 0) AS montant
         """
             + scope.replace(
                 " FROM pilotage.fait_operation AS f",
