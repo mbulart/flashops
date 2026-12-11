@@ -791,7 +791,8 @@ public class PilotageAnalyticsRepository {
         """
             + montantExpr
             + """
-                 , 0) AS montant
+                 , 0) AS montant,
+               coalesce(nullif(btrim(s.statut_uniforme), ''), '') AS statut
         """
             + scope.replace(
                 " FROM pilotage.fait_operation AS f",
@@ -821,7 +822,8 @@ public class PilotageAnalyticsRepository {
                 nullToEmpty(rs.getString("type_operation")),
                 nullToEmpty(rs.getString("expediteur")),
                 nullToEmpty(rs.getString("beneficiaire")),
-                money(rs, "montant")),
+                money(rs, "montant"),
+                nullToEmpty(rs.getString("statut"))),
         args.toArray());
   }
 
@@ -2516,7 +2518,8 @@ public class PilotageAnalyticsRepository {
       String typeOperation,
       String expediteur,
       String beneficiaire,
-      BigDecimal montant) {}
+      BigDecimal montant,
+      String statut) {}
 
   public record ZoneActiviteRow(String code, String ville, long nb, BigDecimal montant) {}
 

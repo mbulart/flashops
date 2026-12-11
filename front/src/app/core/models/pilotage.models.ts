@@ -34,6 +34,7 @@ export interface PilotageLiveMapTransaction {
   beneficiaire: string;
   /** Montant (devise des critères). */
   montant: number;
+  statut: string;
 }
 
 export interface PilotageLiveMapTransactions {

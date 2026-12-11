@@ -3123,8 +3123,14 @@ fieldset:disabled .btn-primary {
 .map-live__parties {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.25rem 0.4rem;
   font-size: 0.7rem;
+}
+.map-live__meta .status-badge {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 0.12rem 0.35rem;
 }
 .map-live__parties {
   margin-top: 0.3rem;
@@ -3235,6 +3241,10 @@ fieldset:disabled .btn-primary {
 .map-live--compact .map-live__parties {
   gap: 0.12rem 0.22rem;
   font-size: 0.52rem;
+}
+.map-live--compact .map-live__meta .status-badge {
+  font-size: 0.48rem;
+  padding: 0.05rem 0.22rem;
 }
 .map-live--compact .map-live__parties {
   margin-top: 0.12rem;

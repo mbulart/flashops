@@ -155,7 +155,8 @@ public class PilotageController {
             villeId,
             territoireId,
             communeId);
-    return Map.of("data", analyticsService.liveMapTransactions(query, minutes));
+    boolean includeParties = permissions.isSuperAdmin(AuthSupport.currentUserId());
+    return Map.of("data", analyticsService.liveMapTransactions(query, minutes, includeParties));
   }
 
   @GetMapping("/zones-activite")

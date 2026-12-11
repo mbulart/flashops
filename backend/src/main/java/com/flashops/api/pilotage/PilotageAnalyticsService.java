@@ -49,6 +49,11 @@ public class PilotageAnalyticsService {
   /** Feed live carte provinces : dernières N minutes (rejeu des écarts côté front). */
   public PilotageDtos.LiveMapTransactionsResponse liveMapTransactions(
       PilotageBundleQuery q, int minutes) {
+    return liveMapTransactions(q, minutes, false);
+  }
+
+  public PilotageDtos.LiveMapTransactionsResponse liveMapTransactions(
+      PilotageBundleQuery q, int minutes, boolean includeParties) {
     q = withMoneyContext(q);
     validate(q);
     int safeMinutes = Math.min(Math.max(minutes, 1), 60);
@@ -78,9 +83,10 @@ public class PilotageAnalyticsService {
               row.produit(),
               row.ecran(),
               row.typeOperation(),
-              row.expediteur(),
-              row.beneficiaire(),
-              row.montant() == null ? BigDecimal.ZERO : row.montant()));
+              includeParties ? row.expediteur() : "",
+              includeParties ? row.beneficiaire() : "",
+              row.montant() == null ? BigDecimal.ZERO : row.montant(),
+              row.statut()));
     }
     return new PilotageDtos.LiveMapTransactionsResponse(
         java.time.OffsetDateTime.now().toString(), safeMinutes, items);

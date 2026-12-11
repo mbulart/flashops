@@ -35,6 +35,8 @@ import {
 } from '../../utils/live-map-ui';
 import { ThemeService } from '../../../core/services/theme.service';
 import { PilotageLiveMapStore } from '../../../core/services/pilotage-live-map.store';
+import { AuthService } from '../../../core/services/auth.service';
+import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
@@ -43,7 +45,7 @@ type MapEngine = 'google' | 'leaflet';
 @Component({
   selector: 'app-geo-map',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="geo-map-shell" [class.geo-map-shell--fullscreen]="fullscreen()" [class.geo-map-shell--ready]="tilesReady()">
@@ -111,11 +113,16 @@ type MapEngine = 'google' | 'leaflet';
                     @if (tx.typeOperation) {
                       <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
                     }
+                    @if (tx.statut) {
+                      <app-status-badge [label]="tx.statut" />
+                    }
                   </div>
-                  <div class="map-live__parties">
-                    <span>Exp. {{ tx.expediteur || '—' }}</span>
-                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
-                  </div>
+                  @if (showParties()) {
+                    <div class="map-live__parties">
+                      <span>Exp. {{ tx.expediteur || '—' }}</span>
+                      <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                    </div>
+                  }
                   @if (tx.operationId === selectedTxId()) {
                     <div class="map-live__detail">
                       <div><span class="k">Id</span><span class="v">{{ tx.operationId }}</span></div>
@@ -126,8 +133,11 @@ type MapEngine = 'google' | 'leaflet';
                       <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                       <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
                       <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
-                      <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
-                      <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                      <div><span class="k">Statut</span><span class="v">{{ tx.statut || '—' }}</span></div>
+                      @if (showParties()) {
+                        <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
+                        <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                      }
                     </div>
                   }
                 </li>
@@ -640,6 +650,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private readonly theme = inject(ThemeService);
   private readonly http = inject(HttpClient);
   private readonly liveStore = inject(PilotageLiveMapStore);
+  private readonly auth = inject(AuthService);
 
   readonly fullscreen = signal(false);
   readonly engine = signal<MapEngine>('leaflet');
@@ -658,6 +669,10 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   montantLabel(amount: number): string {
     return liveMontantLabel(amount, this.criteria?.devise);
+  }
+
+  showParties(): boolean {
+    return this.auth.roleCode() === 'SUPER_ADMIN';
   }
 
   get showCategoryLegend(): boolean {

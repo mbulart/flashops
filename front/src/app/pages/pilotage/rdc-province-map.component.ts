@@ -26,6 +26,8 @@ import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
 import { PilotageLiveMapStore } from '../../core/services/pilotage-live-map.store';
+import { AuthService } from '../../core/services/auth.service';
+import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import {
   criteriaIncludesToday,
   liveAgenceFp,
@@ -62,6 +64,7 @@ let africaCache: Promise<GeoJson> | null = null;
 @Component({
   selector: 'app-rdc-province-map',
   standalone: true,
+  imports: [StatusBadgeComponent],
   template: `
     <div class="rdc-shell" [class.rdc-shell--expanded]="expanded()" [class.rdc-shell--fullscreen]="fullscreen()">
       <div class="rdc-toolbar" [class.rdc-toolbar--fs]="fullscreen()">
@@ -136,11 +139,16 @@ let africaCache: Promise<GeoJson> | null = null;
                     @if (tx.typeOperation) {
                       <span class="map-live__chip map-live__chip--muted">{{ tx.typeOperation }}</span>
                     }
+                    @if (tx.statut) {
+                      <app-status-badge [label]="tx.statut" />
+                    }
                   </div>
-                  <div class="map-live__parties">
-                    <span>Exp. {{ tx.expediteur || '—' }}</span>
-                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
-                  </div>
+                  @if (showParties()) {
+                    <div class="map-live__parties">
+                      <span>Exp. {{ tx.expediteur || '—' }}</span>
+                      <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                    </div>
+                  }
                   @if (tx.operationId === selectedTxId()) {
                     <div class="map-live__detail">
                       <div><span class="k">Id</span><span class="v">{{ tx.operationId }}</span></div>
@@ -151,8 +159,11 @@ let africaCache: Promise<GeoJson> | null = null;
                       <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                       <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
                       <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
-                      <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
-                      <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                      <div><span class="k">Statut</span><span class="v">{{ tx.statut || '—' }}</span></div>
+                      @if (showParties()) {
+                        <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
+                        <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
+                      }
                     </div>
                   }
                 </li>
@@ -424,6 +435,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private readonly theme = inject(ThemeService);
   private readonly pilotage = inject(PilotageService);
   private readonly liveStore = inject(PilotageLiveMapStore);
+  private readonly auth = inject(AuthService);
   private map?: L.Map;
   private africa?: L.GeoJSON;
   private layer?: L.GeoJSON;
@@ -454,6 +466,10 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   liveEligible(): boolean {
     return criteriaIncludesToday(this.criteria);
+  }
+
+  showParties(): boolean {
+    return this.auth.roleCode() === 'SUPER_ADMIN';
   }
 
   montantLabel(amount: number): string {
