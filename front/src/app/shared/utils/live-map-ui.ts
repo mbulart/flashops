@@ -3,7 +3,7 @@ import { PilotageLiveMapTransaction } from '../../core/models/pilotage.models';
 /** Sens affichage Live (badges). */
 export type LiveEcranKind = 'envoi' | 'retrait' | 'other';
 
-/** FP (pos_id) sinon code agence. */
+/** Code agence BD : pos_id sinon codeAgence (sans préfixe). */
 export function liveAgenceFp(tx: Pick<PilotageLiveMapTransaction, 'posId' | 'codeAgence'>): string {
   const fp = (tx.posId || '').trim();
   if (fp) return fp;

@@ -18,12 +18,15 @@ export class PilotageLiveMapStore {
   readonly liveStatus = signal('Chargement des transactions…');
   readonly activeTxId = signal<number | null>(null);
   readonly selectedTxId = signal<number | null>(null);
+  /** Ids en cours d’animation d’entrée (slide 1s). */
+  readonly enterIds = signal<ReadonlySet<number>>(new Set());
 
   private criteriaKey = '';
   private subscribers = 0;
+  private enterClearTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private readonly ctrl = new LiveMapFeedController(
     (criteria, minutes) => this.pilotage.loadLiveMapTransactions(criteria, minutes),
-    (tx) => this.reveal(tx),
+    (batch) => this.revealBatch(batch),
     (msg) => {
       if (!this.liveFeed().length) this.liveStatus.set(msg);
     }
@@ -52,6 +55,10 @@ export class PilotageLiveMapStore {
     this.selectedTxId.update((id) => (id === tx.operationId ? null : tx.operationId));
   }
 
+  isEntering(operationId: number): boolean {
+    return this.enterIds().has(operationId);
+  }
+
   private ensureRunning(criteria: PilotageCriteria | null | undefined): void {
     if (!criteria) {
       this.ctrl.stopPolling();
@@ -64,17 +71,53 @@ export class PilotageLiveMapStore {
       this.liveStatus.set('Chargement des transactions…');
       this.activeTxId.set(null);
       this.selectedTxId.set(null);
+      this.clearEnterState();
       this.ctrl.start(criteria);
       return;
     }
     this.ctrl.resume(criteria);
   }
 
-  private reveal(tx: PilotageLiveMapTransaction): void {
+  /**
+   * Insert un lot simultané en tête (ordre inversé → tête = dernière du lot).
+   * Toute la tête du lot anime le slide ensemble ; activeTx = tête.
+   */
+  private revealBatch(batch: PilotageLiveMapTransaction[]): void {
+    if (!batch.length) return;
+    const ordered = [...batch].reverse();
+    const ids = ordered.map((t) => t.operationId);
+    const idSet = new Set(ids);
+
     this.liveFeed.update((prev) =>
-      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
+      [...ordered, ...prev.filter((p) => !idSet.has(p.operationId))].slice(0, 100)
     );
-    this.activeTxId.set(tx.operationId);
+    this.activeTxId.set(ordered[0]!.operationId);
+
+    this.enterIds.update((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+    for (const id of ids) {
+      const prevTimer = this.enterClearTimers.get(id);
+      if (prevTimer != null) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        this.enterClearTimers.delete(id);
+        this.enterIds.update((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }, 1000);
+      this.enterClearTimers.set(id, timer);
+    }
+  }
+
+  private clearEnterState(): void {
+    for (const t of this.enterClearTimers.values()) clearTimeout(t);
+    this.enterClearTimers.clear();
+    this.enterIds.set(new Set());
   }
 }
 

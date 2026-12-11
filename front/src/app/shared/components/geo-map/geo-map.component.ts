@@ -86,10 +86,11 @@ type MapEngine = 'google' | 'leaflet';
                   class="map-live__item"
                   [class.map-live__item--active]="tx.operationId === activeTxId()"
                   [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                  [class.map-live__item--enter]="isEntering(tx.operationId)"
                   (click)="toggleTxDetail(tx, $event)"
                 >
                   <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
-                  <div class="map-live__fp">FP {{ agenceFp(tx) }}</div>
+                  <div class="map-live__fp">{{ agenceFp(tx) }}</div>
                   <div class="map-live__meta">
                     @if (tx.produit) {
                       <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
@@ -108,7 +109,7 @@ type MapEngine = 'google' | 'leaflet';
                   @if (tx.operationId === selectedTxId()) {
                     <div class="map-live__detail">
                       <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                      <div><span class="k">FP</span><span class="v">{{ agenceFp(tx) }}</span></div>
+                      <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
                       <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
                       <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                       <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
@@ -638,6 +639,10 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly selectedTxId = this.liveStore.selectedTxId;
   readonly ecranChipClass = liveEcranChipClass;
   readonly agenceFp = liveAgenceFp;
+
+  isEntering(operationId: number): boolean {
+    return this.liveStore.isEntering(operationId);
+  }
 
   get showCategoryLegend(): boolean {
     return !!(this.pinIconUrl || this.pinIconDarkUrl);

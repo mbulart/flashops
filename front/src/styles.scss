@@ -2978,6 +2978,7 @@ fieldset:disabled .btn-primary {
   padding: 0.35rem 0;
 }
 .map-live__list {
+  --map-live-gap: 0.45rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2985,22 +2986,30 @@ fieldset:disabled .btn-primary {
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: var(--map-live-gap);
   min-height: 0;
   flex: 1 1 auto;
   -webkit-overflow-scrolling: touch;
 }
 .map-live__item {
+  --map-live-item-pad-y: 0.5rem;
   position: relative;
-  padding: 0.5rem 0.55rem;
+  padding: var(--map-live-item-pad-y) 0.55rem;
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--card-bg, #fff) 72%, #ff0000 5%);
   border: 1px solid color-mix(in srgb, #ff0000 16%, transparent);
-  animation: map-live-in 0.35s ease;
   flex: 0 0 auto;
   cursor: pointer;
   color: var(--text-primary, #111);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+  transform-origin: top center;
+}
+.map-live__item--enter {
+  overflow: hidden;
+  animation: map-live-slide-in 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .map-live__item:hover {
   border-color: color-mix(in srgb, #ff0000 35%, transparent);
@@ -3065,14 +3074,25 @@ fieldset:disabled .btn-primary {
   min-width: 0;
   word-break: break-word;
 }
-@keyframes map-live-in {
-  from {
+@keyframes map-live-slide-in {
+  0% {
     opacity: 0;
-    transform: translateX(0.6rem);
+    transform: translateY(-1.1rem);
+    max-height: 0;
+    margin-bottom: calc(-1 * var(--map-live-gap, 0.45rem));
+    padding-block: 0;
+    border-block-width: 0;
   }
-  to {
+  35% {
     opacity: 1;
-    transform: none;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    max-height: 14rem;
+    margin-bottom: 0;
+    padding-block: var(--map-live-item-pad-y, 0.5rem);
+    border-block-width: 1px;
   }
 }
 .map-live__agence {
@@ -3168,10 +3188,12 @@ fieldset:disabled .btn-primary {
   padding: 0.15rem 0;
 }
 .map-live--compact .map-live__list {
-  gap: 0.22rem;
+  --map-live-gap: 0.22rem;
+  gap: var(--map-live-gap);
 }
 .map-live--compact .map-live__item {
-  padding: 0.28rem 0.32rem;
+  --map-live-item-pad-y: 0.28rem;
+  padding: var(--map-live-item-pad-y) 0.32rem;
   border-radius: 0.28rem;
 }
 .map-live--compact .map-live__agence {

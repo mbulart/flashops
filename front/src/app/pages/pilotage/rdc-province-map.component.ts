@@ -104,10 +104,11 @@ let africaCache: Promise<GeoJson> | null = null;
                 class="map-live__item"
                 [class.map-live__item--active]="tx.operationId === activeTxId()"
                 [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                [class.map-live__item--enter]="isEntering(tx.operationId)"
                 (click)="toggleTxDetail(tx, $event)"
               >
                 <div class="map-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
-                <div class="map-live__fp">FP {{ agenceFp(tx) }}</div>
+                <div class="map-live__fp">{{ agenceFp(tx) }}</div>
                 <div class="map-live__meta">
                   @if (tx.produit) {
                     <span class="map-live__chip map-live__chip--produit">{{ tx.produit }}</span>
@@ -126,7 +127,7 @@ let africaCache: Promise<GeoJson> | null = null;
                 @if (tx.operationId === selectedTxId()) {
                   <div class="map-live__detail">
                     <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                    <div><span class="k">FP</span><span class="v">{{ agenceFp(tx) }}</span></div>
+                    <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
                     <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
                     <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
                     <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
@@ -195,9 +196,9 @@ let africaCache: Promise<GeoJson> | null = null;
         margin-left: -3px;
         margin-top: -3px;
         border-radius: 999px;
-        background: #374151;
-        border: 1px solid rgba(255, 255, 255, 0.55);
-        box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.2);
+        background: #ffd500;
+        border: 1px solid rgba(17, 17, 17, 0.35);
+        box-shadow: 0 0 0 1px rgba(255, 213, 0, 0.35);
       }
       :host ::ng-deep .rdc-tx-pulse-icon {
         background: transparent;
@@ -383,6 +384,10 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   readonly selectedTxId = this.liveStore.selectedTxId;
   readonly ecranChipClass = liveEcranChipClass;
   readonly agenceFp = liveAgenceFp;
+
+  isEntering(operationId: number): boolean {
+    return this.liveStore.isEntering(operationId);
+  }
 
   @HostBinding('class.rdc-host--expanded')
   get hostExpanded(): boolean {

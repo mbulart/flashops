@@ -22,7 +22,8 @@ export class LiveMapFeedController {
 
   constructor(
     private readonly load: LiveFeedLoader,
-    private readonly onReveal: (tx: PilotageLiveMapTransaction) => void,
+    /** Lot simultané (même delay) — un seul update UI. */
+    private readonly onReveal: (batch: PilotageLiveMapTransaction[]) => void,
     private readonly onStatus?: (msg: string) => void
   ) {}
 
@@ -127,7 +128,7 @@ export class LiveMapFeedController {
 
     for (const [delayMs, batch] of byDelay) {
       const timer = setTimeout(() => {
-        for (const tx of batch) this.onReveal(tx);
+        if (batch.length) this.onReveal(batch);
       }, delayMs);
       this.timers.push(timer);
     }
