@@ -18,9 +18,15 @@ import {
 import { CommonModule } from '@angular/common';
 import * as L from 'leaflet';
 import { GeoPoint } from '../../../core/models/api.models';
+import {
+  PilotageCriteria,
+  PilotageLiveMapTransaction,
+} from '../../../core/models/pilotage.models';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { PilotageService } from '../../../core/services/pilotage.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
+import { LiveMapFeedController } from '../../utils/live-map-feed';
 
 type MapEngine = 'google' | 'leaflet';
 
@@ -50,6 +56,48 @@ type MapEngine = 'google' | 'leaflet';
       }
       @if (fullscreen()) {
         <div class="geo-map-fs-hint">Touchez Réduire pour quitter</div>
+      }
+      @if (liveEnabled) {
+        <aside
+          class="geo-live"
+          [class.geo-live--compact]="!fullscreen()"
+          aria-label="Transactions en direct"
+          (wheel)="onLiveWheel($event)"
+          (mouseenter)="setLiveHover(true)"
+          (mouseleave)="setLiveHover(false)"
+        >
+          <header class="geo-live__head">
+            <span class="geo-live__dot" aria-hidden="true"></span>
+            <div>
+              <strong>Live</strong>
+              <p>100 dernières · sans montant</p>
+            </div>
+          </header>
+          @if (!liveFeed().length) {
+            <div class="geo-live__empty">{{ liveStatus() }}</div>
+          } @else {
+            <ul class="geo-live__list">
+              @for (tx of liveFeed(); track tx.operationId) {
+                <li class="geo-live__item">
+                  <div class="geo-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                  <div class="geo-live__meta">
+                    <span>{{ tx.produit || '—' }}</span>
+                    @if (tx.ecran) {
+                      <span class="geo-live__chip">{{ tx.ecran }}</span>
+                    }
+                    @if (tx.typeOperation) {
+                      <span class="geo-live__chip geo-live__chip--muted">{{ tx.typeOperation }}</span>
+                    }
+                  </div>
+                  <div class="geo-live__parties">
+                    <span>Exp. {{ tx.expediteur || '—' }}</span>
+                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </aside>
       }
       @if (engine() === 'google' && !compactChrome && !fullscreen()) {
         <div class="geo-map-provider geo-map-provider--google">Google Maps</div>
@@ -487,6 +535,231 @@ type MapEngine = 'google' | 'leaflet';
         left: 0;
         top: 0;
       }
+      .geo-live {
+        position: absolute;
+        top: max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3rem));
+        right: max(0.75rem, env(safe-area-inset-right, 0px));
+        bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+        z-index: 1100;
+        width: min(22rem, calc(100% - 1.5rem));
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 0.7rem 0.75rem;
+        border-radius: 0.55rem;
+        border: 1px solid color-mix(in srgb, var(--card-border, #ccc) 55%, transparent);
+        background: color-mix(in srgb, var(--card-bg, #fff) 62%, transparent);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+        pointer-events: auto;
+        overflow: hidden;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+      }
+      .geo-live__head {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.55rem;
+      }
+      .geo-live__head strong {
+        display: block;
+        font-size: 0.85rem;
+      }
+      .geo-live__head p {
+        margin: 0.1rem 0 0;
+        font-size: 0.7rem;
+        opacity: 0.7;
+      }
+      .geo-live__dot {
+        width: 0.65rem;
+        height: 0.65rem;
+        margin-top: 0.25rem;
+        border-radius: 999px;
+        background: #ff0000;
+        box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.55);
+        animation: geo-live-dot 1.4s ease-out infinite;
+        flex: 0 0 auto;
+      }
+      @keyframes geo-live-dot {
+        0% {
+          box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.5);
+        }
+        70% {
+          box-shadow: 0 0 0 0.55rem rgba(255, 0, 0, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(255, 0, 0, 0);
+        }
+      }
+      .geo-live__empty {
+        font-size: 0.78rem;
+        opacity: 0.7;
+        padding: 0.35rem 0;
+      }
+      .geo-live__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        min-height: 0;
+        flex: 1 1 auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .geo-live__item {
+        padding: 0.5rem 0.55rem;
+        border-radius: 0.4rem;
+        background: color-mix(in srgb, var(--card-bg, #fff) 72%, #ff0000 5%);
+        border: 1px solid color-mix(in srgb, #ff0000 16%, transparent);
+        animation: geo-live-in 0.35s ease;
+        flex: 0 0 auto;
+      }
+      @keyframes geo-live-in {
+        from {
+          opacity: 0;
+          transform: translateX(0.6rem);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .geo-live__agence {
+        font-size: 0.78rem;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+      }
+      .geo-live__meta,
+      .geo-live__parties {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.4rem;
+        font-size: 0.7rem;
+      }
+      .geo-live__parties {
+        margin-top: 0.3rem;
+        opacity: 0.82;
+      }
+      .geo-live__chip {
+        padding: 0.05rem 0.35rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, #ffd500 55%, transparent);
+        font-weight: 600;
+      }
+      .geo-live__chip--muted {
+        background: color-mix(in srgb, var(--card-border, #ccc) 45%, transparent);
+      }
+      .geo-live--compact {
+        top: 0.5rem;
+        left: 0.5rem;
+        right: auto;
+        bottom: auto;
+        width: min(10.75rem, calc(100% - 6.5rem));
+        max-height: min(13.5rem, 68%);
+        gap: 0.28rem;
+        padding: 0.35rem 0.4rem;
+        border-radius: 0.4rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+      }
+      .geo-live--compact .geo-live__head {
+        gap: 0.3rem;
+      }
+      .geo-live--compact .geo-live__head strong {
+        font-size: 0.68rem;
+        line-height: 1.1;
+      }
+      .geo-live--compact .geo-live__head p {
+        margin: 0.05rem 0 0;
+        font-size: 0.55rem;
+      }
+      .geo-live--compact .geo-live__dot {
+        width: 0.42rem;
+        height: 0.42rem;
+        margin-top: 0.12rem;
+      }
+      .geo-live--compact .geo-live__empty {
+        font-size: 0.58rem;
+        padding: 0.15rem 0;
+      }
+      .geo-live--compact .geo-live__list {
+        gap: 0.22rem;
+      }
+      .geo-live--compact .geo-live__item {
+        padding: 0.28rem 0.32rem;
+        border-radius: 0.28rem;
+      }
+      .geo-live--compact .geo-live__agence {
+        font-size: 0.6rem;
+        margin-bottom: 0.08rem;
+      }
+      .geo-live--compact .geo-live__meta,
+      .geo-live--compact .geo-live__parties {
+        gap: 0.12rem 0.22rem;
+        font-size: 0.52rem;
+      }
+      .geo-live--compact .geo-live__parties {
+        margin-top: 0.12rem;
+      }
+      .geo-live--compact .geo-live__chip {
+        padding: 0 0.22rem;
+        font-size: 0.5rem;
+      }
+      :host ::ng-deep .geo-tx-pulse-icon {
+        background: transparent;
+        border: none;
+      }
+      :host ::ng-deep .geo-tx-pulse {
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+        margin-top: -9px;
+        border-radius: 999px;
+        background: #ff0000;
+        box-shadow:
+          0 0 0 0 rgba(255, 0, 0, 0.85),
+          0 0 10px 2px rgba(255, 0, 0, 0.9);
+        animation: geo-tx-pulse 1.1s ease-out infinite;
+      }
+      @keyframes geo-tx-pulse {
+        0% {
+          transform: scale(0.65);
+          opacity: 1;
+          box-shadow:
+            0 0 0 0 rgba(255, 0, 0, 0.95),
+            0 0 8px 2px rgba(255, 0, 0, 1);
+        }
+        70% {
+          transform: scale(1.45);
+          opacity: 0.9;
+          box-shadow:
+            0 0 0 16px rgba(255, 0, 0, 0),
+            0 0 18px 4px rgba(255, 0, 0, 0.35);
+        }
+        100% {
+          transform: scale(0.65);
+          opacity: 1;
+          box-shadow:
+            0 0 0 0 rgba(255, 0, 0, 0),
+            0 0 8px 2px rgba(255, 0, 0, 1);
+        }
+      }
+      @media (max-width: 767.98px) {
+        .geo-live:not(.geo-live--compact) {
+          top: auto;
+          left: max(0.65rem, env(safe-area-inset-left, 0px));
+          right: max(0.65rem, env(safe-area-inset-right, 0px));
+          bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 4rem));
+          width: auto;
+          max-height: 38%;
+        }
+        .geo-live--compact {
+          width: min(9.5rem, calc(100% - 5.5rem));
+          max-height: min(11rem, 55%);
+        }
+      }
     `,
   ],
 })
@@ -495,6 +768,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() points: GeoPoint[] = [];
   @Input() height = '22rem';
   @Input() staticPin = false;
+  /** Critères pilotage — active le feed live + pulse (dashboard). */
+  @Input() criteria: PilotageCriteria | null = null;
   /** Favicon / logo pour le pin unique (fiche agence) et CFC. */
   @Input() pinIconUrl = '';
   /** Logo dark (SAG WU + autres catégories). */
@@ -523,11 +798,14 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private readonly gmapsLoader = inject(GoogleMapsLoaderService);
   private readonly zone = inject(NgZone);
+  private readonly pilotage = inject(PilotageService);
 
   readonly fullscreen = signal(false);
   readonly engine = signal<MapEngine>('leaflet');
   readonly tilesReady = signal(false);
   readonly heatColor = mapHeatColor;
+  readonly liveFeed = signal<PilotageLiveMapTransaction[]>([]);
+  readonly liveStatus = signal('Chargement des transactions…');
   /** Légende des fonds de pin (même règles que resolveAgencyPinStyle). */
   readonly pinCategoryLegend = AGENCY_PIN_CATEGORY_LEGEND;
 
@@ -535,11 +813,29 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     return !!(this.pinIconUrl || this.pinIconDarkUrl);
   }
 
+  get liveEnabled(): boolean {
+    return !!this.criteria && !this.staticPin && !this.pickMode && !this.compactChrome;
+  }
+
   private fsPrevBodyOverflow = '';
   private leafletMap?: L.Map;
   private leafletTiles?: L.TileLayer;
   private leafletTilesLite?: L.TileLayer;
   private leafletLayer?: L.LayerGroup;
+  private pulseLayer?: L.LayerGroup;
+  private activePulseMarker?: L.Marker;
+  private googlePulseMarker?: google.maps.Marker;
+  private liveHover = false;
+  private mapScrollWasEnabled = true;
+  private readonly liveCtrl = new LiveMapFeedController(
+    (criteria, minutes) => this.pilotage.loadLiveMapTransactions(criteria, minutes),
+    (tx) => this.zone.run(() => this.revealLiveTx(tx)),
+    (msg) => {
+      this.zone.run(() => {
+        if (!this.liveFeed().length) this.liveStatus.set(msg);
+      });
+    }
+  );
   private googleMap?: google.maps.Map;
   private googleMarkers: google.maps.Marker[] = [];
   private googleInfo?: google.maps.InfoWindow;
@@ -598,6 +894,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     });
     this.observeHost();
     this.kickInvalidateSize([0, 80, 200, 450]);
+    this.syncLiveFeed();
   }
 
   /** Attend une largeur/hauteur réelles (modale / @if qui vient d’apparaître). */
@@ -669,10 +966,19 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     ) {
       this.zone.runOutsideAngular(() => this.renderPoints(false));
     }
+    if (
+      changes['criteria'] ||
+      changes['staticPin'] ||
+      changes['pickMode'] ||
+      changes['compactChrome']
+    ) {
+      this.syncLiveFeed();
+    }
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.stopLiveFeed();
     this.hostObserver?.disconnect();
     this.hostObserver = undefined;
     if (this.fullscreen()) {
@@ -734,6 +1040,126 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     ev?.stopPropagation();
     if (document.body.classList.contains('agency-modal-open')) return;
     this.setFullscreen(!this.fullscreen());
+  }
+
+  onLiveWheel(ev: WheelEvent): void {
+    ev.stopPropagation();
+    ev.preventDefault();
+    const list = (ev.currentTarget as HTMLElement | null)?.querySelector(
+      '.geo-live__list'
+    ) as HTMLElement | null;
+    if (!list) return;
+    list.scrollTop += ev.deltaY;
+  }
+
+  setLiveHover(on: boolean): void {
+    this.liveHover = on;
+    if (this.leafletMap) {
+      if (on) {
+        this.mapScrollWasEnabled = this.leafletMap.scrollWheelZoom.enabled();
+        this.leafletMap.scrollWheelZoom.disable();
+        this.leafletMap.dragging.disable();
+      } else {
+        if (this.mapScrollWasEnabled) this.leafletMap.scrollWheelZoom.enable();
+        this.leafletMap.dragging.enable();
+      }
+    }
+    if (this.googleMap) {
+      this.googleMap.setOptions({
+        scrollwheel: !on,
+        gestureHandling: on ? 'none' : 'greedy',
+      });
+    }
+  }
+
+  private syncLiveFeed(): void {
+    if (this.destroyed) return;
+    if (this.liveEnabled) {
+      this.startLiveFeed();
+    } else {
+      this.stopLiveFeed();
+    }
+  }
+
+  private startLiveFeed(): void {
+    this.liveStatus.set('Chargement des transactions…');
+    this.ensurePulseLayer();
+    this.liveCtrl.start(this.criteria);
+  }
+
+  private stopLiveFeed(): void {
+    this.liveCtrl.stop();
+    this.clearActivePulse();
+    if (this.liveHover) {
+      this.setLiveHover(false);
+    }
+    this.liveFeed.set([]);
+    this.liveStatus.set('Chargement des transactions…');
+  }
+
+  private ensurePulseLayer(): void {
+    if (!this.leafletMap) return;
+    if (!this.pulseLayer) {
+      this.pulseLayer = L.layerGroup().addTo(this.leafletMap);
+    }
+  }
+
+  private revealLiveTx(tx: PilotageLiveMapTransaction): void {
+    if (this.destroyed || !this.liveEnabled) return;
+    this.liveFeed.update((prev) =>
+      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
+    );
+    this.pulseAgency(tx.latitude!, tx.longitude!);
+  }
+
+  private clearActivePulse(): void {
+    if (this.activePulseMarker && this.pulseLayer) {
+      this.pulseLayer.removeLayer(this.activePulseMarker);
+    }
+    this.activePulseMarker = undefined;
+    if (this.googlePulseMarker) {
+      this.googlePulseMarker.setMap(null);
+      this.googlePulseMarker = undefined;
+    }
+  }
+
+  private pulseAgency(lat: number, lng: number): void {
+    this.clearActivePulse();
+    if (this.engine() === 'leaflet' && this.leafletMap) {
+      this.ensurePulseLayer();
+      const icon = L.divIcon({
+        className: 'geo-tx-pulse-icon',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        html: '<div class="geo-tx-pulse"></div>',
+      });
+      const marker = L.marker([lat, lng], {
+        icon,
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 900,
+      });
+      this.pulseLayer!.addLayer(marker);
+      this.activePulseMarker = marker;
+      return;
+    }
+    if (this.engine() === 'google' && this.googleMap) {
+      this.googlePulseMarker = new google.maps.Marker({
+        map: this.googleMap,
+        position: { lat, lng },
+        clickable: false,
+        zIndex: 999,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 8,
+          fillColor: '#ff0000',
+          fillOpacity: 0.95,
+          strokeColor: '#ff0000',
+          strokeWeight: 2,
+          strokeOpacity: 0.55,
+        },
+      });
+    }
   }
 
   onHostDblClick(ev: MouseEvent): void {

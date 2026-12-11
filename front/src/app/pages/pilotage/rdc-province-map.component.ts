@@ -25,6 +25,7 @@ import {
 import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
+import { LiveMapFeedController } from '../../shared/utils/live-map-feed';
 
 /** Variantes d’orthographe → clé GeoJSON pliée. */
 const ALIASES: Record<string, string> = {
@@ -77,46 +78,47 @@ let africaCache: Promise<GeoJson> | null = null;
       </div>
       @if (fullscreen()) {
         <div class="rdc-fs-hint">Touchez Réduire pour quitter</div>
-        <aside
-          class="rdc-live"
-          aria-label="Transactions en direct"
-          (wheel)="onLiveWheel($event)"
-          (mouseenter)="setLiveHover(true)"
-          (mouseleave)="setLiveHover(false)"
-        >
-          <header class="rdc-live__head">
-            <span class="rdc-live__dot" aria-hidden="true"></span>
-            <div>
-              <strong>Live</strong>
-              <p>100 dernières · sans montant</p>
-            </div>
-          </header>
-          @if (!liveFeed().length) {
-            <div class="rdc-live__empty">{{ liveStatus() }}</div>
-          } @else {
-            <ul class="rdc-live__list" #liveList>
-              @for (tx of liveFeed(); track tx.operationId) {
-                <li class="rdc-live__item">
-                  <div class="rdc-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
-                  <div class="rdc-live__meta">
-                    <span>{{ tx.produit || '—' }}</span>
-                    @if (tx.ecran) {
-                      <span class="rdc-live__chip">{{ tx.ecran }}</span>
-                    }
-                    @if (tx.typeOperation) {
-                      <span class="rdc-live__chip rdc-live__chip--muted">{{ tx.typeOperation }}</span>
-                    }
-                  </div>
-                  <div class="rdc-live__parties">
-                    <span>Exp. {{ tx.expediteur || '—' }}</span>
-                    <span>Bén. {{ tx.beneficiaire || '—' }}</span>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </aside>
       }
+      <aside
+        class="rdc-live"
+        [class.rdc-live--compact]="!fullscreen()"
+        aria-label="Transactions en direct"
+        (wheel)="onLiveWheel($event)"
+        (mouseenter)="setLiveHover(true)"
+        (mouseleave)="setLiveHover(false)"
+      >
+        <header class="rdc-live__head">
+          <span class="rdc-live__dot" aria-hidden="true"></span>
+          <div>
+            <strong>Live</strong>
+            <p>100 dernières · sans montant</p>
+          </div>
+        </header>
+        @if (!liveFeed().length) {
+          <div class="rdc-live__empty">{{ liveStatus() }}</div>
+        } @else {
+          <ul class="rdc-live__list" #liveList>
+            @for (tx of liveFeed(); track tx.operationId) {
+              <li class="rdc-live__item">
+                <div class="rdc-live__agence">{{ tx.agenceNom || tx.codeAgence || 'Agence' }}</div>
+                <div class="rdc-live__meta">
+                  <span>{{ tx.produit || '—' }}</span>
+                  @if (tx.ecran) {
+                    <span class="rdc-live__chip">{{ tx.ecran }}</span>
+                  }
+                  @if (tx.typeOperation) {
+                    <span class="rdc-live__chip rdc-live__chip--muted">{{ tx.typeOperation }}</span>
+                  }
+                </div>
+                <div class="rdc-live__parties">
+                  <span>Exp. {{ tx.expediteur || '—' }}</span>
+                  <span>Bén. {{ tx.beneficiaire || '—' }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </aside>
       <div #host class="rdc-map"></div>
     </div>
   `,
@@ -268,14 +270,73 @@ let africaCache: Promise<GeoJson> | null = null;
       .rdc-live__chip--muted {
         background: color-mix(in srgb, var(--card-border, #ccc) 45%, transparent);
       }
+      .rdc-live--compact {
+        top: 0.5rem;
+        left: 0.5rem;
+        right: auto;
+        bottom: auto;
+        width: min(10.75rem, calc(100% - 6.5rem));
+        max-height: min(13.5rem, 68%);
+        gap: 0.28rem;
+        padding: 0.35rem 0.4rem;
+        border-radius: 0.4rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+      }
+      .rdc-live--compact .rdc-live__head {
+        gap: 0.3rem;
+      }
+      .rdc-live--compact .rdc-live__head strong {
+        font-size: 0.68rem;
+        line-height: 1.1;
+      }
+      .rdc-live--compact .rdc-live__head p {
+        margin: 0.05rem 0 0;
+        font-size: 0.55rem;
+      }
+      .rdc-live--compact .rdc-live__dot {
+        width: 0.42rem;
+        height: 0.42rem;
+        margin-top: 0.12rem;
+      }
+      .rdc-live--compact .rdc-live__empty {
+        font-size: 0.58rem;
+        padding: 0.15rem 0;
+      }
+      .rdc-live--compact .rdc-live__list {
+        gap: 0.22rem;
+      }
+      .rdc-live--compact .rdc-live__item {
+        padding: 0.28rem 0.32rem;
+        border-radius: 0.28rem;
+      }
+      .rdc-live--compact .rdc-live__agence {
+        font-size: 0.6rem;
+        margin-bottom: 0.08rem;
+      }
+      .rdc-live--compact .rdc-live__meta,
+      .rdc-live--compact .rdc-live__parties {
+        gap: 0.12rem 0.22rem;
+        font-size: 0.52rem;
+      }
+      .rdc-live--compact .rdc-live__parties {
+        margin-top: 0.12rem;
+      }
+      .rdc-live--compact .rdc-live__chip {
+        padding: 0 0.22rem;
+        font-size: 0.5rem;
+      }
       @media (max-width: 767.98px) {
-        .rdc-live {
+        .rdc-live:not(.rdc-live--compact) {
           top: auto;
           left: max(0.65rem, env(safe-area-inset-left, 0px));
           right: max(0.65rem, env(safe-area-inset-right, 0px));
           bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 4rem));
           width: auto;
           max-height: 38%;
+        }
+        .rdc-live--compact {
+          width: min(9.5rem, calc(100% - 5.5rem));
+          max-height: min(11rem, 55%);
         }
       }
       .rdc-toolbar {
@@ -472,15 +533,16 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private activePulseMarker?: L.Marker;
   private byKey = new Map<string, ProvinceStat>();
   private sizeTimer?: ReturnType<typeof setTimeout>;
-  private livePollTimer?: ReturnType<typeof setInterval>;
-  private liveTimers: ReturnType<typeof setTimeout>[] = [];
-  private liveSub?: Subscription;
   private geoSub?: Subscription;
-  private scheduledIds = new Set<number>();
-  private liveReplayEpoch0: number | null = null;
-  private liveReplayStartedAt = 0;
   private liveHover = false;
   private mapScrollWasEnabled = true;
+  private readonly liveCtrl = new LiveMapFeedController(
+    (criteria, minutes) => this.pilotage.loadLiveMapTransactions(criteria, minutes),
+    (tx) => this.revealLiveTx(tx),
+    (msg) => {
+      if (!this.liveFeed().length) this.liveStatus.set(msg);
+    }
+  );
 
   readonly expanded = signal(false);
   readonly fullscreen = signal(false);
@@ -601,13 +663,9 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     if (on) {
       this.expanded.set(true);
       document.body.classList.add('geo-map-fs-open');
-      this.liveFeed.set([]);
-      this.liveStatus.set('Chargement des transactions…');
-      this.startLiveFeed();
+      this.loadAgencyDots();
     } else {
-      // Garde le pulse actif hors plein écran ; retire seulement le panneau / points.
       this.clearAgencyDots();
-      this.liveFeed.set([]);
       if (this.liveHover && this.map) {
         this.map.scrollWheelZoom.enable();
         this.map.dragging.enable();
@@ -646,30 +704,16 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   private startLiveFeed(): void {
     this.stopLiveFeed(false);
-    if (this.fullscreen()) {
-      this.liveFeed.set([]);
-      this.liveStatus.set('Chargement des transactions…');
-    }
-    this.scheduledIds.clear();
-    this.liveReplayEpoch0 = null;
+    this.liveStatus.set('Chargement des transactions…');
     this.ensurePulseLayer();
     if (this.fullscreen()) this.loadAgencyDots();
-    this.fetchAndScheduleLive();
-    this.livePollTimer = setInterval(() => this.fetchAndScheduleLive(), 20_000);
+    this.liveCtrl.start(this.criteria);
   }
 
   private stopLiveFeed(clearUi = true): void {
-    if (this.livePollTimer != null) {
-      clearInterval(this.livePollTimer);
-      this.livePollTimer = undefined;
-    }
-    this.clearLiveTimers();
-    this.liveSub?.unsubscribe();
-    this.liveSub = undefined;
+    this.liveCtrl.stop();
     this.geoSub?.unsubscribe();
     this.geoSub = undefined;
-    this.scheduledIds.clear();
-    this.liveReplayEpoch0 = null;
     this.clearActivePulse();
     this.pulseLayer?.clearLayers();
     this.clearAgencyDots();
@@ -729,11 +773,6 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     }
   }
 
-  private clearLiveTimers(): void {
-    for (const t of this.liveTimers) clearTimeout(t);
-    this.liveTimers = [];
-  }
-
   private ensurePulseLayer(): void {
     if (!this.map) return;
     if (!this.pulseLayer) {
@@ -741,78 +780,11 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     }
   }
 
-  private fetchAndScheduleLive(): void {
-    const criteria = this.criteria;
-    if (!criteria || !this.map) return;
-    this.liveSub?.unsubscribe();
-    this.liveSub = this.pilotage.loadLiveMapTransactions(criteria, 5).subscribe({
-      next: (data) => {
-        if (!this.map) return;
-        const items = (data.items ?? []).filter(
-          (tx) =>
-            tx.operationId > 0 &&
-            tx.tsEpoch > 0 &&
-            tx.latitude != null &&
-            tx.longitude != null &&
-            Number.isFinite(tx.latitude) &&
-            Number.isFinite(tx.longitude)
-        );
-        if (!items.length) {
-          if (this.fullscreen() && !this.liveFeed().length) {
-            this.liveStatus.set('Aucune transaction géolocalisée récente');
-          }
-          return;
-        }
-        this.scheduleLiveBatch(items);
-      },
-      error: () => {
-        if (this.fullscreen() && !this.liveFeed().length) {
-          this.liveStatus.set('Flux live indisponible');
-        }
-      },
-    });
-  }
-
-  /**
-   * Rejoue les écarts BDD à l’identique (tx simultanées au même tick).
-   * Ancre t0 = première tx du premier lot reçu en fullscreen.
-   */
-  private scheduleLiveBatch(items: PilotageLiveMapTransaction[]): void {
-    const pending = items.filter((tx) => !this.scheduledIds.has(tx.operationId));
-    if (!pending.length) return;
-
-    if (this.liveReplayEpoch0 == null) {
-      this.liveReplayEpoch0 = pending[0]!.tsEpoch;
-      this.liveReplayStartedAt = performance.now();
-      this.clearLiveTimers();
-    }
-    const t0 = this.liveReplayEpoch0;
-    const elapsedMs = performance.now() - this.liveReplayStartedAt;
-
-    const byDelay = new Map<number, PilotageLiveMapTransaction[]>();
-    for (const tx of pending) {
-      this.scheduledIds.add(tx.operationId);
-      const delayMs = Math.max(0, Math.round((tx.tsEpoch - t0) * 1000 - elapsedMs));
-      const bucket = byDelay.get(delayMs) ?? [];
-      bucket.push(tx);
-      byDelay.set(delayMs, bucket);
-    }
-
-    for (const [delayMs, batch] of byDelay) {
-      const timer = setTimeout(() => {
-        if (!this.map) return;
-        for (const tx of batch) this.revealLiveTx(tx);
-      }, delayMs);
-      this.liveTimers.push(timer);
-    }
-  }
-
   private revealLiveTx(tx: PilotageLiveMapTransaction): void {
-    if (this.fullscreen()) {
-      this.liveFeed.update((prev) =>
-        [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
-      );
-    }
+    if (!this.map) return;
+    this.liveFeed.update((prev) =>
+      [tx, ...prev.filter((p) => p.operationId !== tx.operationId)].slice(0, 100)
+    );
     this.pulseAgency(tx.latitude!, tx.longitude!);
   }
 

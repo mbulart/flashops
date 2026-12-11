@@ -891,6 +891,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   [presenceMode]="mapMetric() === 'presence'"
                   [pinIconUrl]="exportFavicon()"
                   [pinIconDarkUrl]="exportLogoDark()"
+                  [criteria]="criteria()"
                   height="100%"
                   (agencyClick)="openAgencyById($event)"
                 />
