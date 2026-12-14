@@ -763,46 +763,61 @@ public class PilotageAnalyticsRepository {
     var args = new ArrayList<>(scoped.args());
     args.add(safeMinutes);
     String montantExpr = PilotageMoneySql.value("f", "montant", q);
+    // Même source que le module Transactions (fait_operation + buildLignes).
+    // DISTINCT ON : 1 ligne métier (référence WU/MG) — l’ETL recrée parfois de nouveaux operation_id.
+    String innerFrom =
+        scope.replace(
+            " FROM pilotage.fait_operation AS f",
+            " FROM pilotage.fait_operation AS f"
+                + " LEFT JOIN pilotage.dim_type_operation AS typ"
+                + " ON typ.type_operation_id = f.type_operation_id");
     var sql =
         """
-        SELECT f.operation_id,
-               to_char(f.date_operation, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS date_operation,
-               extract(epoch FROM f.date_operation) AS ts_epoch,
-               f.agence_id,
-               coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
-               coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
-               coalesce(nullif(btrim(ag.pos_id), ''), '') AS pos_id,
-               ag.latitude,
-               ag.longitude,
-               coalesce(nullif(btrim(p.produit), ''), '') AS produit,
-               coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
-               coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
-               coalesce(
-                 nullif(btrim(f.expediteur), ''),
-                 nullif(btrim(f.telephone_expediteur), ''),
-                 ''
-               ) AS expediteur,
-               coalesce(
-                 nullif(btrim(f.beneficiaire), ''),
-                 nullif(btrim(f.telephone), ''),
-                 ''
-               ) AS beneficiaire,
-               coalesce(
+        SELECT * FROM (
+          SELECT DISTINCT ON (dedupe_key)
+                 f.operation_id,
+                 to_char(f.date_operation, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS date_operation,
+                 extract(epoch FROM f.date_operation) AS ts_epoch,
+                 f.agence_id,
+                 coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
+                 coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
+                 coalesce(nullif(btrim(ag.pos_id), ''), '') AS pos_id,
+                 ag.latitude,
+                 ag.longitude,
+                 coalesce(nullif(btrim(p.produit), ''), '') AS produit,
+                 coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
+                 coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
+                 coalesce(
+                   nullif(btrim(f.expediteur), ''),
+                   nullif(btrim(f.telephone_expediteur), ''),
+                   ''
+                 ) AS expediteur,
+                 coalesce(
+                   nullif(btrim(f.beneficiaire), ''),
+                   nullif(btrim(f.telephone), ''),
+                   ''
+                 ) AS beneficiaire,
+                 coalesce(
         """
             + montantExpr
             + """
-                 , 0) AS montant,
-               coalesce(nullif(btrim(s.statut_uniforme), ''), '') AS statut
+                   , 0) AS montant,
+                 coalesce(nullif(btrim(s.statut_uniforme), ''), '') AS statut,
+                 coalesce(nullif(btrim(f.reference), ''), '') AS reference,
+                 CASE
+                   WHEN nullif(btrim(f.reference), '') IS NOT NULL
+                    AND btrim(f.reference) NOT IN ('-1', '!')
+                   THEN 'r:' || btrim(f.reference)
+                   ELSE 'id:' || f.operation_id::text
+                 END AS dedupe_key
         """
-            + scope.replace(
-                " FROM pilotage.fait_operation AS f",
-                " FROM pilotage.fait_operation AS f"
-                    + " LEFT JOIN pilotage.dim_type_operation AS typ"
-                    + " ON typ.type_operation_id = f.type_operation_id")
+            + innerFrom
             + """
-             ORDER BY f.date_operation ASC NULLS LAST, f.operation_id ASC
-             LIMIT ?
-            """;
+           ORDER BY dedupe_key, f.date_operation DESC NULLS LAST, f.operation_id DESC
+        ) AS live_dedup
+         ORDER BY ts_epoch ASC NULLS LAST, operation_id ASC
+         LIMIT ?
+        """;
     args.add(safeLimit);
     return jdbc.query(
         sql,
@@ -823,7 +838,8 @@ public class PilotageAnalyticsRepository {
                 nullToEmpty(rs.getString("expediteur")),
                 nullToEmpty(rs.getString("beneficiaire")),
                 money(rs, "montant"),
-                nullToEmpty(rs.getString("statut"))),
+                nullToEmpty(rs.getString("statut")),
+                nullToEmpty(rs.getString("reference"))),
         args.toArray());
   }
 
@@ -2519,7 +2535,8 @@ public class PilotageAnalyticsRepository {
       String expediteur,
       String beneficiaire,
       BigDecimal montant,
-      String statut) {}
+      String statut,
+      String reference) {}
 
   public record ZoneActiviteRow(String code, String ville, long nb, BigDecimal montant) {}
 

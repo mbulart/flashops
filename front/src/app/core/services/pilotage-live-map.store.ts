@@ -4,12 +4,12 @@ import {
   PilotageLiveMapTransaction,
 } from '../models/pilotage.models';
 import { LiveMapFeedController } from '../../shared/utils/live-map-feed';
-import { criteriaIncludesToday } from '../../shared/utils/live-map-ui';
+import { criteriaIncludesToday, liveBusinessKey } from '../../shared/utils/live-map-ui';
 import { PilotageService } from './pilotage.service';
 
 /**
  * Feed Live partagé entre carte provinces et carte agences.
- * La pipeline ne se vide que si les critères changent (nouvelle requête) ou au refresh page.
+ * Même source que le module Transactions (fait_operation) ; déduplique les rejeux ETL.
  */
 @Injectable({ providedIn: 'root' })
 export class PilotageLiveMapStore {
@@ -30,7 +30,8 @@ export class PilotageLiveMapStore {
     (batch) => this.revealBatch(batch),
     (msg) => {
       if (!this.liveFeed().length) this.liveStatus.set(msg);
-    }
+    },
+    (items) => this.reconcileSnapshot(items)
   );
 
   /** Attache une carte : démarre / reprend le flux. */
@@ -90,17 +91,53 @@ export class PilotageLiveMapStore {
   }
 
   /**
+   * À chaque poll : si une référence métier a un nouvel operation_id (rejeu ETL),
+   * retire les anciennes cartes « fantômes » du log Live.
+   */
+  private reconcileSnapshot(items: PilotageLiveMapTransaction[]): void {
+    if (!this.liveFeed().length) return;
+    const latestByKey = new Map<string, number>();
+    for (const tx of items) {
+      latestByKey.set(liveBusinessKey(tx), tx.operationId);
+    }
+    if (!latestByKey.size) return;
+
+    this.liveFeed.update((prev) => {
+      const next = prev.filter((p) => {
+        const key = liveBusinessKey(p);
+        const latestId = latestByKey.get(key);
+        if (latestId == null) return true;
+        return p.operationId === latestId;
+      });
+      return next.length === prev.length ? prev : next.slice(0, 100);
+    });
+
+    const active = this.activeTxId();
+    if (active != null && !this.liveFeed().some((t) => t.operationId === active)) {
+      this.activeTxId.set(this.liveFeed()[0]?.operationId ?? null);
+    }
+    const selected = this.selectedTxId();
+    if (selected != null && !this.liveFeed().some((t) => t.operationId === selected)) {
+      this.selectedTxId.set(null);
+    }
+  }
+
+  /**
    * Insert un lot simultané en tête (ordre inversé → tête = dernière du lot).
-   * Toute la tête du lot anime le slide ensemble ; activeTx = tête.
+   * Remplace toute carte déjà présente avec la même clé métier.
    */
   private revealBatch(batch: PilotageLiveMapTransaction[]): void {
     if (!batch.length) return;
-    const ordered = [...batch].reverse();
+    const ordered = dedupeBatchByBusinessKey([...batch].reverse());
     const ids = ordered.map((t) => t.operationId);
     const idSet = new Set(ids);
+    const keySet = new Set(ordered.map((t) => liveBusinessKey(t)));
 
     this.liveFeed.update((prev) =>
-      [...ordered, ...prev.filter((p) => !idSet.has(p.operationId))].slice(0, 100)
+      [
+        ...ordered,
+        ...prev.filter((p) => !idSet.has(p.operationId) && !keySet.has(liveBusinessKey(p))),
+      ].slice(0, 100)
     );
     this.activeTxId.set(ordered[0]!.operationId);
 
@@ -130,6 +167,21 @@ export class PilotageLiveMapStore {
     this.enterClearTimers.clear();
     this.enterIds.set(new Set());
   }
+}
+
+/** Garde la première occurrence (déjà la plus récente du lot inversé). */
+function dedupeBatchByBusinessKey(
+  orderedNewestFirst: PilotageLiveMapTransaction[]
+): PilotageLiveMapTransaction[] {
+  const seen = new Set<string>();
+  const out: PilotageLiveMapTransaction[] = [];
+  for (const tx of orderedNewestFirst) {
+    const key = liveBusinessKey(tx);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tx);
+  }
+  return out;
 }
 
 function criteriaFingerprint(c: PilotageCriteria): string {

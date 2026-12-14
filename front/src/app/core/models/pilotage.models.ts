@@ -35,6 +35,8 @@ export interface PilotageLiveMapTransaction {
   /** Montant (devise des critères). */
   montant: number;
   statut: string;
+  /** Référence métier (WU/MG…) — sert à dédupliquer les rejeux ETL. */
+  reference: string;
 }
 
 export interface PilotageLiveMapTransactions {

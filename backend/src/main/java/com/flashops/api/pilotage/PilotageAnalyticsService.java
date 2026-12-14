@@ -86,7 +86,8 @@ public class PilotageAnalyticsService {
               includeParties ? row.expediteur() : "",
               includeParties ? row.beneficiaire() : "",
               row.montant() == null ? BigDecimal.ZERO : row.montant(),
-              row.statut()));
+              row.statut(),
+              row.reference()));
     }
     return new PilotageDtos.LiveMapTransactionsResponse(
         java.time.OffsetDateTime.now().toString(), safeMinutes, items);

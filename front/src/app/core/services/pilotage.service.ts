@@ -696,6 +696,7 @@ function normalizeLiveMapTransactions(
       beneficiaire: String(row['beneficiaire'] ?? ''),
       montant: Number(row['montant'] ?? 0) || 0,
       statut: String(row['statut'] ?? ''),
+      reference: String(row['reference'] ?? ''),
     };
   });
   return {

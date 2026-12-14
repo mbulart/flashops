@@ -23,6 +23,36 @@ export function criteriaIncludesToday(
   return from <= today && to >= today;
 }
 
+/**
+ * Clé métier pour dédupliquer le Live (même source que Transactions).
+ * Priorité : référence WU/MG ; sinon empreinte douce agence/montant/parties.
+ */
+export function liveBusinessKey(
+  tx: Pick<
+    PilotageLiveMapTransaction,
+    | 'operationId'
+    | 'reference'
+    | 'agenceId'
+    | 'montant'
+    | 'expediteur'
+    | 'beneficiaire'
+    | 'produit'
+    | 'ecran'
+    | 'dateOperation'
+  >
+): string {
+  const ref = (tx.reference || '').trim();
+  if (ref && ref !== '-1' && ref !== '!') return `r:${ref}`;
+  const exp = (tx.expediteur || '').trim().toUpperCase();
+  const ben = (tx.beneficiaire || '').trim().toUpperCase();
+  // Empreinte douce seulement si parties disponibles (SUPER_ADMIN) — sinon id seul.
+  if (tx.agenceId && (exp || ben)) {
+    const minute = (tx.dateOperation || '').trim().slice(0, 16);
+    return `s:${tx.agenceId}|${Number(tx.montant) || 0}|${exp}|${ben}|${(tx.produit || '').trim()}|${(tx.ecran || '').trim()}|${minute}`;
+  }
+  return `id:${tx.operationId}`;
+}
+
 /** Montant compact pour la carte Live. */
 export function liveMontantLabel(amount: number, devise: string | null | undefined): string {
   const cur = (devise || 'USD').trim().toUpperCase() || 'USD';

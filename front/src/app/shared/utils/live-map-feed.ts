@@ -24,7 +24,9 @@ export class LiveMapFeedController {
     private readonly load: LiveFeedLoader,
     /** Lot simultané (même delay) — un seul update UI. */
     private readonly onReveal: (batch: PilotageLiveMapTransaction[]) => void,
-    private readonly onStatus?: (msg: string) => void
+    private readonly onStatus?: (msg: string) => void,
+    /** Snapshot courant (fenêtre live) — pour retirer les fantômes ETL. */
+    private readonly onSnapshot?: (items: PilotageLiveMapTransaction[]) => void
   ) {}
 
   /** Démarre un nouveau flux (reset pipeline / timers). */
@@ -95,6 +97,7 @@ export class LiveMapFeedController {
             Number.isFinite(tx.latitude) &&
             Number.isFinite(tx.longitude)
         );
+        this.onSnapshot?.(items);
         if (!items.length) {
           this.onStatus?.('Aucune transaction géolocalisée récente');
           return;

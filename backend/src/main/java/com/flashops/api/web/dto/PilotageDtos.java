@@ -239,7 +239,8 @@ public final class PilotageDtos {
       String expediteur,
       String beneficiaire,
       java.math.BigDecimal montant,
-      String statut) {}
+      String statut,
+      String reference) {}
 
   public record LiveMapTransactionsResponse(
       @JsonProperty("server_time") String serverTime,
