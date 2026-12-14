@@ -205,6 +205,8 @@ export class TransactionDetailModalComponent implements OnChanges {
   private readonly toast = inject(ToastService);
 
   @Input({ required: true }) operationId!: number;
+  /** Référence métier — repli si l’operation_id a été recyclé par l’ETL. */
+  @Input() reference: string | null = null;
   @Output() closed = new EventEmitter<void>();
 
   readonly loading = signal(false);
@@ -214,7 +216,7 @@ export class TransactionDetailModalComponent implements OnChanges {
     if (!this.operationId) return;
     this.loading.set(true);
     this.detail.set(null);
-    this.pilotage.loadTransactionDetail(this.operationId).subscribe({
+    this.pilotage.loadTransactionDetail(this.operationId, this.reference).subscribe({
       next: (d) => {
         this.detail.set(d);
         this.loading.set(false);

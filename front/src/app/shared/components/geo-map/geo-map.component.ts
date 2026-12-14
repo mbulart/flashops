@@ -37,6 +37,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { PilotageLiveMapStore } from '../../../core/services/pilotage-live-map.store';
 import { AuthService } from '../../../core/services/auth.service';
 import { StatusBadgeComponent } from '../status-badge/status-badge.component';
+import { TransactionDetailModalComponent } from '../../../pages/transactions/transaction-detail-modal.component';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
@@ -45,9 +46,16 @@ type MapEngine = 'google' | 'leaflet';
 @Component({
   selector: 'app-geo-map',
   standalone: true,
-  imports: [CommonModule, StatusBadgeComponent],
+  imports: [CommonModule, StatusBadgeComponent, TransactionDetailModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (detailOperationId(); as opId) {
+      <app-transaction-detail-modal
+        [operationId]="opId"
+        [reference]="detailReference()"
+        (closed)="closeTxDetail()"
+      />
+    }
     <div class="geo-map-shell" [class.geo-map-shell--fullscreen]="fullscreen()" [class.geo-map-shell--ready]="tilesReady()">
       @if (!compactChrome || fullscreen()) {
         <button
@@ -93,9 +101,9 @@ type MapEngine = 'google' | 'leaflet';
                 <li
                   class="map-live__item"
                   [class.map-live__item--active]="tx.operationId === activeTxId()"
-                  [class.map-live__item--open]="tx.operationId === selectedTxId()"
+                  [class.map-live__item--open]="tx.operationId === detailOperationId()"
                   [class.map-live__item--enter]="isEntering(tx.operationId)"
-                  (click)="toggleTxDetail(tx, $event)"
+                  (click)="openTxDetail(tx, $event)"
                 >
                   <div class="map-live__top">
                     <span class="map-live__id">#{{ tx.operationId }}</span>
@@ -121,23 +129,6 @@ type MapEngine = 'google' | 'leaflet';
                     <div class="map-live__parties">
                       <span>Exp. {{ tx.expediteur || '—' }}</span>
                       <span>Bén. {{ tx.beneficiaire || '—' }}</span>
-                    </div>
-                  }
-                  @if (tx.operationId === selectedTxId()) {
-                    <div class="map-live__detail">
-                      <div><span class="k">Id</span><span class="v">{{ tx.operationId }}</span></div>
-                      <div><span class="k">Montant</span><span class="v">{{ montantLabel(tx.montant) }}</span></div>
-                      <div><span class="k">Agence</span><span class="v">{{ tx.agenceNom || '—' }}</span></div>
-                      <div><span class="k">Code</span><span class="v">{{ agenceFp(tx) }}</span></div>
-                      <div><span class="k">Date</span><span class="v">{{ tx.dateOperation || '—' }}</span></div>
-                      <div><span class="k">Produit</span><span class="v">{{ tx.produit || '—' }}</span></div>
-                      <div><span class="k">Sens</span><span class="v">{{ tx.ecran || '—' }}</span></div>
-                      <div><span class="k">Type</span><span class="v">{{ tx.typeOperation || '—' }}</span></div>
-                      <div><span class="k">Statut</span><span class="v">{{ tx.statut || '—' }}</span></div>
-                      @if (showParties()) {
-                        <div><span class="k">Exp.</span><span class="v">{{ tx.expediteur || '—' }}</span></div>
-                        <div><span class="k">Bén.</span><span class="v">{{ tx.beneficiaire || '—' }}</span></div>
-                      }
                     </div>
                   }
                 </li>
@@ -659,9 +650,10 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly liveFeed = this.liveStore.liveFeed;
   readonly liveStatus = this.liveStore.liveStatus;
   readonly activeTxId = this.liveStore.activeTxId;
-  readonly selectedTxId = this.liveStore.selectedTxId;
   readonly ecranChipClass = liveEcranChipClass;
   readonly agenceFp = liveAgenceFp;
+  readonly detailOperationId = signal<number | null>(null);
+  readonly detailReference = signal<string | null>(null);
 
   isEntering(operationId: number): boolean {
     return this.liveStore.isEntering(operationId);
@@ -996,9 +988,16 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
   }
 
-  toggleTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
+  openTxDetail(tx: PilotageLiveMapTransaction, ev?: Event): void {
     ev?.stopPropagation();
-    this.liveStore.toggleDetail(tx);
+    if (!tx.operationId) return;
+    this.detailOperationId.set(tx.operationId);
+    this.detailReference.set((tx.reference || '').trim() || null);
+  }
+
+  closeTxDetail(): void {
+    this.detailOperationId.set(null);
+    this.detailReference.set(null);
   }
 
   private clearActivePulse(): void {

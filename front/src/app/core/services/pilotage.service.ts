@@ -364,9 +364,16 @@ export class PilotageService {
       .pipe(map((r) => normalizeTransactionsPage(r.data)));
   }
 
-  loadTransactionDetail(operationId: number) {
+  loadTransactionDetail(operationId: number, reference?: string | null) {
+    let params = new HttpParams();
+    const ref = (reference || '').trim();
+    if (ref && ref !== '-1' && ref !== '!') {
+      params = params.set('reference', ref);
+    }
     return this.http
-      .get<{ data: PilotageTransactionDetail }>(`${this.baseUrl}/transactions/${operationId}`)
+      .get<{ data: PilotageTransactionDetail }>(`${this.baseUrl}/transactions/${operationId}`, {
+        params,
+      })
       .pipe(map((r) => normalizeTransactionDetail(r.data)));
   }
 

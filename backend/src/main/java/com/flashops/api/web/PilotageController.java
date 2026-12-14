@@ -647,12 +647,13 @@ public class PilotageController {
 
   @GetMapping("/transactions/{operationId:\\d+}")
   public Map<String, PilotageDtos.TransactionDetail> transactionDetail(
-      @PathVariable("operationId") long operationId) {
+      @PathVariable("operationId") long operationId,
+      @RequestParam(value = "reference", required = false) String reference) {
     int userId = AuthSupport.currentUserId();
     permissions.requireAny(userId, "transactions.lire", "dashboard.voir");
     UserDataScope scope = dataScope.resolve(userId);
     List<Integer> restrict = scope.unrestricted() ? null : scope.allowedAgenceIds();
-    return Map.of("data", analyticsService.transactionDetail(operationId, restrict));
+    return Map.of("data", analyticsService.transactionDetail(operationId, restrict, reference));
   }
 
   @GetMapping("/agences/{agenceId:\\d+}/transactions")

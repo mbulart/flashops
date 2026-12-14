@@ -364,65 +364,82 @@ public class PilotageAnalyticsService {
 
   public PilotageDtos.TransactionDetail transactionDetail(
       long operationId, List<Integer> restrictAgenceIds) {
+    return transactionDetail(operationId, restrictAgenceIds, null);
+  }
+
+  public PilotageDtos.TransactionDetail transactionDetail(
+      long operationId, List<Integer> restrictAgenceIds, String reference) {
     if (operationId <= 0) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "opération invalide");
     }
     try {
       return repository
           .loadTransactionDetail(operationId, restrictAgenceIds)
-          .map(
-              r ->
-                  new PilotageDtos.TransactionDetail(
-                      r.operationId(),
-                      r.jour(),
-                      r.heure(),
-                      r.dateOperation(),
-                      r.reference(),
-                      r.sourceId(),
-                      r.idExterne(),
-                      r.cleMetier(),
-                      r.agenceId(),
-                      r.codeAgence(),
-                      r.agenceNom(),
-                      r.posId(),
-                      r.fpAgent(),
-                      r.produit(),
-                      r.module(),
-                      r.ecran(),
-                      r.partenaire(),
-                      r.operateur(),
-                      r.expediteur(),
-                      r.beneficiaire(),
-                      r.telephone(),
-                      r.telephoneExpediteur(),
-                      r.numeroAbonnement(),
-                      r.numeroId(),
-                      r.commentaire(),
-                      r.statut(),
-                      r.devise(),
-                      r.deviseReception(),
-                      r.typeOperation(),
-                      r.paysOrigine(),
-                      r.paysDestination(),
-                      r.villeOrigine(),
-                      r.montant(),
-                      r.montantTotal(),
-                      r.montantCaisse(),
-                      r.montantPaye(),
-                      r.frais(),
-                      r.taxes(),
-                      r.marge(),
-                      r.commission(),
-                      r.commissionFcn(),
-                      r.commissionAgent(),
-                      r.commissionFcnAgent(),
-                      r.taux(),
-                      r.montantReception(),
-                      r.tauxChange()))
+          .or(
+              () -> {
+                // Rejeu ETL : l’operation_id Live peut avoir disparu — bascule sur la référence métier.
+                String ref = reference == null ? "" : reference.trim();
+                if (ref.isEmpty() || "-1".equals(ref) || "!".equals(ref)) {
+                  return java.util.Optional.empty();
+                }
+                return repository.loadLatestTransactionDetailByReference(ref, restrictAgenceIds);
+              })
+          .map(this::toTransactionDetail)
           .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "transaction introuvable"));
     } catch (DataAccessException ex) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "pilotage indisponible");
     }
+  }
+
+  private PilotageDtos.TransactionDetail toTransactionDetail(
+      PilotageAnalyticsRepository.TransactionDetailRow r) {
+    return new PilotageDtos.TransactionDetail(
+        r.operationId(),
+        r.jour(),
+        r.heure(),
+        r.dateOperation(),
+        r.reference(),
+        r.sourceId(),
+        r.idExterne(),
+        r.cleMetier(),
+        r.agenceId(),
+        r.codeAgence(),
+        r.agenceNom(),
+        r.posId(),
+        r.fpAgent(),
+        r.produit(),
+        r.module(),
+        r.ecran(),
+        r.partenaire(),
+        r.operateur(),
+        r.expediteur(),
+        r.beneficiaire(),
+        r.telephone(),
+        r.telephoneExpediteur(),
+        r.numeroAbonnement(),
+        r.numeroId(),
+        r.commentaire(),
+        r.statut(),
+        r.devise(),
+        r.deviseReception(),
+        r.typeOperation(),
+        r.paysOrigine(),
+        r.paysDestination(),
+        r.villeOrigine(),
+        r.montant(),
+        r.montantTotal(),
+        r.montantCaisse(),
+        r.montantPaye(),
+        r.frais(),
+        r.taxes(),
+        r.marge(),
+        r.commission(),
+        r.commissionFcn(),
+        r.commissionAgent(),
+        r.commissionFcnAgent(),
+        r.taux(),
+        r.montantReception(),
+        r.tauxChange());
   }
 
   public PilotageDtos.AgenceClassementPage classementAgences(

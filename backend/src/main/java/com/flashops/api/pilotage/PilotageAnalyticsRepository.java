@@ -851,82 +851,113 @@ public class PilotageAnalyticsRepository {
     if (restrictAgenceIds != null && restrictAgenceIds.isEmpty()) {
       return Optional.empty();
     }
-    var sql =
-        new StringBuilder(
-            """
-            SELECT f.operation_id,
-                   d.jour::text AS jour,
-                   coalesce(
-                     to_char(f.date_operation, 'HH24:MI'),
-                     CASE
-                       WHEN f.heure IS NULL THEN NULL
-                       ELSE lpad(f.heure::text, 2, '0') || ':00'
-                     END
-                   ) AS heure,
-                   to_char(f.date_operation, 'YYYY-MM-DD HH24:MI:SS') AS date_operation,
-                   coalesce(nullif(btrim(f.reference), ''), '') AS reference,
-                   coalesce(nullif(btrim(f.source_id), ''), '') AS source_id,
-                   coalesce(nullif(btrim(f.id_externe), ''), '') AS id_externe,
-                   coalesce(nullif(btrim(f.cle_metier), ''), '') AS cle_metier,
-                   f.agence_id,
-                   coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
-                   coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
-                   coalesce(nullif(btrim(f.pos_id), ''), nullif(btrim(ag.pos_id), ''), '') AS pos_id,
-                   coalesce(nullif(btrim(f.fp_agent), ''), '') AS fp_agent,
-                   coalesce(nullif(btrim(p.produit), ''), '') AS produit,
-                   coalesce(nullif(btrim(p.module), ''), '') AS module,
-                   coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
-                   coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
-                   coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
-                   coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
-                   coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
-                   coalesce(nullif(btrim(f.telephone), ''), '') AS telephone,
-                   coalesce(nullif(btrim(f.telephone_expediteur), ''), '') AS telephone_expediteur,
-                   coalesce(nullif(btrim(f.numero_abonnement), ''), '') AS numero_abonnement,
-                   coalesce(nullif(btrim(f.numero_id), ''), '') AS numero_id,
-                   coalesce(nullif(btrim(f.commentaire), ''), '') AS commentaire,
-                   coalesce(s.statut_uniforme, '') AS statut,
-                   coalesce(nullif(btrim(dv.code), ''), '') AS devise,
-                   coalesce(nullif(btrim(dvr.code), ''), '') AS devise_reception,
-                   coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
-                   coalesce(nullif(btrim(po.libelle), ''), '') AS pays_origine,
-                   coalesce(nullif(btrim(pd.libelle), ''), '') AS pays_destination,
-                   coalesce(nullif(btrim(f.ville_origine), ''), '') AS ville_origine,
-                   f.montant,
-                   f.montant_total,
-                   f.montant_caisse,
-                   f.montant_paye,
-                   f.frais,
-                   f.taxes,
-                   f.marge,
-                   f.commission,
-                   f.commission_fcn,
-                   f.commission_agent,
-                   f.commission_fcn_agent,
-                   f.taux,
-                   f.montant_reception,
-                   f.taux_change
-            FROM pilotage.fait_operation AS f
-            INNER JOIN pilotage.dim_date AS d ON d.date_id = f.date_id
-            INNER JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id
-            INNER JOIN pilotage.dim_statut AS s ON s.statut_id = f.statut_id
-            INNER JOIN pilotage.dim_devise AS dv ON dv.devise_id = f.devise_id
-            LEFT JOIN pilotage.dim_devise AS dvr ON dvr.devise_id = f.devise_reception_id
-            LEFT JOIN pilotage.dim_agence AS ag ON ag.agence_id = f.agence_id
-            LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id
-            LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id
-            LEFT JOIN pilotage.dim_pays AS po ON po.pays_id = f.pays_origine_id
-            LEFT JOIN pilotage.dim_pays AS pd ON pd.pays_id = f.pays_destination_id
-            WHERE f.operation_id = ?
-            """);
+    var sql = new StringBuilder(transactionDetailSelectSql());
+    sql.append(" WHERE f.operation_id = ?");
     var args = new ArrayList<Object>();
     args.add(operationId);
+    appendAgenceRestrict(sql, args, restrictAgenceIds);
+    sql.append(" LIMIT 1");
+    return jdbc.query(sql.toString(), this::mapTransactionDetail, args.toArray()).stream()
+        .findFirst();
+  }
+
+  /**
+   * Dernière ligne pour une référence métier (WU/MG…) — utile quand l’ETL a recyclé
+   * l’{@code operation_id} vu dans le Live.
+   */
+  public Optional<TransactionDetailRow> loadLatestTransactionDetailByReference(
+      String reference, List<Integer> restrictAgenceIds) {
+    String ref = reference == null ? "" : reference.trim();
+    if (ref.isEmpty() || "-1".equals(ref) || "!".equals(ref)) {
+      return Optional.empty();
+    }
+    if (restrictAgenceIds != null && restrictAgenceIds.isEmpty()) {
+      return Optional.empty();
+    }
+    var sql = new StringBuilder(transactionDetailSelectSql());
+    sql.append(" WHERE btrim(f.reference) = btrim(?)");
+    var args = new ArrayList<Object>();
+    args.add(ref);
+    appendAgenceRestrict(sql, args, restrictAgenceIds);
+    sql.append(" ORDER BY f.date_operation DESC NULLS LAST, f.operation_id DESC LIMIT 1");
+    return jdbc.query(sql.toString(), this::mapTransactionDetail, args.toArray()).stream()
+        .findFirst();
+  }
+
+  private static void appendAgenceRestrict(
+      StringBuilder sql, ArrayList<Object> args, List<Integer> restrictAgenceIds) {
     if (restrictAgenceIds != null) {
       sql.append(" AND f.agence_id = ANY(?)");
       args.add(restrictAgenceIds.toArray(new Integer[0]));
     }
-    return jdbc.query(sql.toString(), this::mapTransactionDetail, args.toArray()).stream()
-        .findFirst();
+  }
+
+  private static String transactionDetailSelectSql() {
+    return """
+        SELECT f.operation_id,
+               d.jour::text AS jour,
+               coalesce(
+                 to_char(f.date_operation, 'HH24:MI'),
+                 CASE
+                   WHEN f.heure IS NULL THEN NULL
+                   ELSE lpad(f.heure::text, 2, '0') || ':00'
+                 END
+               ) AS heure,
+               to_char(f.date_operation, 'YYYY-MM-DD HH24:MI:SS') AS date_operation,
+               coalesce(nullif(btrim(f.reference), ''), '') AS reference,
+               coalesce(nullif(btrim(f.source_id), ''), '') AS source_id,
+               coalesce(nullif(btrim(f.id_externe), ''), '') AS id_externe,
+               coalesce(nullif(btrim(f.cle_metier), ''), '') AS cle_metier,
+               f.agence_id,
+               coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
+               coalesce(nullif(btrim(ag.nom), ''), '') AS agence_nom,
+               coalesce(nullif(btrim(f.pos_id), ''), nullif(btrim(ag.pos_id), ''), '') AS pos_id,
+               coalesce(nullif(btrim(f.fp_agent), ''), '') AS fp_agent,
+               coalesce(nullif(btrim(p.produit), ''), '') AS produit,
+               coalesce(nullif(btrim(p.module), ''), '') AS module,
+               coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
+               coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
+               coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
+               coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
+               coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
+               coalesce(nullif(btrim(f.telephone), ''), '') AS telephone,
+               coalesce(nullif(btrim(f.telephone_expediteur), ''), '') AS telephone_expediteur,
+               coalesce(nullif(btrim(f.numero_abonnement), ''), '') AS numero_abonnement,
+               coalesce(nullif(btrim(f.numero_id), ''), '') AS numero_id,
+               coalesce(nullif(btrim(f.commentaire), ''), '') AS commentaire,
+               coalesce(s.statut_uniforme, '') AS statut,
+               coalesce(nullif(btrim(dv.code), ''), '') AS devise,
+               coalesce(nullif(btrim(dvr.code), ''), '') AS devise_reception,
+               coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
+               coalesce(nullif(btrim(po.libelle), ''), '') AS pays_origine,
+               coalesce(nullif(btrim(pd.libelle), ''), '') AS pays_destination,
+               coalesce(nullif(btrim(f.ville_origine), ''), '') AS ville_origine,
+               f.montant,
+               f.montant_total,
+               f.montant_caisse,
+               f.montant_paye,
+               f.frais,
+               f.taxes,
+               f.marge,
+               f.commission,
+               f.commission_fcn,
+               f.commission_agent,
+               f.commission_fcn_agent,
+               f.taux,
+               f.montant_reception,
+               f.taux_change
+        FROM pilotage.fait_operation AS f
+        INNER JOIN pilotage.dim_date AS d ON d.date_id = f.date_id
+        INNER JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id
+        INNER JOIN pilotage.dim_statut AS s ON s.statut_id = f.statut_id
+        INNER JOIN pilotage.dim_devise AS dv ON dv.devise_id = f.devise_id
+        LEFT JOIN pilotage.dim_devise AS dvr ON dvr.devise_id = f.devise_reception_id
+        LEFT JOIN pilotage.dim_agence AS ag ON ag.agence_id = f.agence_id
+        LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id
+        LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id
+        LEFT JOIN pilotage.dim_pays AS po ON po.pays_id = f.pays_origine_id
+        LEFT JOIN pilotage.dim_pays AS pd ON pd.pays_id = f.pays_destination_id
+        """;
   }
 
   public List<AgenceRankRow> loadTopAgences(PilotageBundleQuery q, int limit) {
