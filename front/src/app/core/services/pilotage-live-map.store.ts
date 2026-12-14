@@ -10,6 +10,7 @@ import { PilotageService } from './pilotage.service';
 /**
  * Feed Live partagé entre carte provinces et carte agences.
  * Même source que le module Transactions (fait_operation) ; déduplique les rejeux ETL.
+ * Toutes les ~60 s : si le top 10 a changé (nouvel export), bascule fluide vers le nouveau lot.
  */
 @Injectable({ providedIn: 'root' })
 export class PilotageLiveMapStore {
@@ -31,7 +32,9 @@ export class PilotageLiveMapStore {
     (msg) => {
       if (!this.liveFeed().length) this.liveStatus.set(msg);
     },
-    (items) => this.reconcileSnapshot(items)
+    (items) => this.reconcileSnapshot(items),
+    (freshTop, snapshot) => this.switchToNewLot(freshTop, snapshot),
+    () => this.liveFeed().slice(0, 10).map((t) => t.operationId)
   );
 
   /** Attache une carte : démarre / reprend le flux. */
@@ -112,14 +115,40 @@ export class PilotageLiveMapStore {
       return next.length === prev.length ? prev : next.slice(0, 100);
     });
 
-    const active = this.activeTxId();
-    if (active != null && !this.liveFeed().some((t) => t.operationId === active)) {
-      this.activeTxId.set(this.liveFeed()[0]?.operationId ?? null);
-    }
-    const selected = this.selectedTxId();
-    if (selected != null && !this.liveFeed().some((t) => t.operationId === selected)) {
-      this.selectedTxId.set(null);
-    }
+    this.syncActiveSelection();
+  }
+
+  /**
+   * Nouvel export détecté : bascule le top vers le lot frais.
+   * Visuellement = slide des nouvelles cartes (comme d’habitude), sans reset brutal.
+   */
+  private switchToNewLot(
+    freshTop10: PilotageLiveMapTransaction[],
+    snapshot: PilotageLiveMapTransaction[]
+  ): void {
+    if (!freshTop10.length) return;
+
+    this.ctrl.adoptNewLot(snapshot);
+
+    const snapshotIds = new Set(snapshot.map((t) => t.operationId));
+    const topIds = new Set(freshTop10.map((t) => t.operationId));
+    const topKeys = new Set(freshTop10.map((t) => liveBusinessKey(t)));
+
+    // Retire l’ancien lot récent (ids absents du snapshot) ; garde l’historique non conflictuel.
+    this.liveFeed.update((prev) =>
+      prev
+        .filter((p, idx) => {
+          if (topIds.has(p.operationId)) return false; // sera réinséré avec animation
+          if (topKeys.has(liveBusinessKey(p))) return false;
+          // Ancien export encore en tête mais plus dans le snapshot → drop
+          if (!snapshotIds.has(p.operationId) && idx < 25) return false;
+          return true;
+        })
+        .slice(0, 100)
+    );
+
+    // ASC → revealBatch reverse → newest en tête + slide 1s
+    this.revealBatch([...freshTop10].reverse());
   }
 
   /**
@@ -159,6 +188,17 @@ export class PilotageLiveMapStore {
         });
       }, 1000);
       this.enterClearTimers.set(id, timer);
+    }
+  }
+
+  private syncActiveSelection(): void {
+    const active = this.activeTxId();
+    if (active != null && !this.liveFeed().some((t) => t.operationId === active)) {
+      this.activeTxId.set(this.liveFeed()[0]?.operationId ?? null);
+    }
+    const selected = this.selectedTxId();
+    if (selected != null && !this.liveFeed().some((t) => t.operationId === selected)) {
+      this.selectedTxId.set(null);
     }
   }
 
