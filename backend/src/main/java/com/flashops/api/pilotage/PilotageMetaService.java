@@ -38,6 +38,6 @@ public class PilotageMetaService {
           domaines, s.devises(), s.dataFrom(), s.dataTo(), true);
     }
     return new PilotageDtos.MetaResponse(
-        domaines, List.of("CDF", "USD"), "2022-01-01", null, false);
+        domaines, List.of("CDF", "FCN", "USD"), "2022-01-01", null, false);
   }
 }

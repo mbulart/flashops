@@ -1838,11 +1838,11 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   /** Agence, agent, calendrier — replié par défaut pour alléger l’écran. */
   readonly detailFiltresOpen = signal(false);
 
-  draftDomaineIds: number[] = [pilotageDomaineOptionId('transfert')];
+  draftDomaineIds: number[] = DEFAULT_DOMAINES.map((d) => pilotageDomaineOptionId(d.code));
   draftPartenaire = '';
   draftModePaiement: '' | 'cash' | 'momo' = '';
   draftSousProduit = '';
-  draftDeviseIds: number[] = [];
+  draftDeviseIds: number[] = ['CDF', 'FCN', 'USD'].map((code) => pilotageDeviseOptionId(code));
   draftFrom = '';
   draftTo = '';
 
@@ -1885,10 +1885,11 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     this.pilotage.loadMeta().subscribe({
       next: (meta) => {
         this.domaines.set(meta.domaines?.length ? meta.domaines : DEFAULT_DOMAINES);
-        this.devises.set(meta.devises?.length ? meta.devises : ['CDF', 'USD']);
+        this.devises.set(meta.devises?.length ? meta.devises : ['CDF', 'FCN', 'USD']);
         this.dataFrom.set(meta.dataFrom);
         this.dataTo.set(meta.dataTo);
         this.metaReady.set(meta.pilotageSchemaReady);
+        this.draftDomaineIds = this.defaultDomaineIds();
         this.draftDeviseIds = this.defaultDeviseIds();
         this.restoreDraftFromUrl();
         this.clampDraftDomaines();
@@ -1931,8 +1932,9 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
 
   private defaultDeviseIds(): number[] {
     const list = this.devises();
-    const preferred = list.includes('USD') ? 'USD' : list[0];
-    return preferred ? [pilotageDeviseOptionId(preferred)] : [];
+    const preferred = ['CDF', 'FCN', 'USD'].filter((code) => list.includes(code));
+    const codes = preferred.length ? preferred : list;
+    return codes.map((code) => pilotageDeviseOptionId(code));
   }
 
   private clampDraftDevises(): void {
@@ -3571,8 +3573,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
   }
 
   private defaultDomaineIds(): number[] {
-    const first = this.domaines()[0];
-    return first ? [pilotageDomaineOptionId(first.code)] : [];
+    const list = this.domaines();
+    return list.length ? list.map((d) => pilotageDomaineOptionId(d.code)) : [];
   }
 
   private clampDraftDomaines(): void {
