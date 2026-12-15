@@ -126,6 +126,7 @@ public class PilotageAnalyticsRepository {
           q.extraProductKeys(),
           q.transfertRestrictedToExtras());
       body = body + domainFilter;
+      String montantExpr = productMontantExpr("g", q, false);
       var sql =
           new StringBuilder(
               """
@@ -136,8 +137,9 @@ public class PilotageAnalyticsRepository {
                      coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                      coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                      coalesce(sum(g.nb), 0)::bigint AS nb,
-                     coalesce(sum(g.montant), 0) AS montant
-              """);
+                     """
+                  + montantExpr
+                  + " AS montant ");
       sql.append(body);
       sql.append(
           """
@@ -193,6 +195,7 @@ public class PilotageAnalyticsRepository {
           q.extraProductKeys(),
           q.transfertRestrictedToExtras());
       body = body + domainFilter;
+      String montantExpr = productMontantExpr("g", q, false);
       var sql =
           new StringBuilder(
               """
@@ -202,15 +205,14 @@ public class PilotageAnalyticsRepository {
                      coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                      coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                      coalesce(sum(g.nb), 0)::bigint AS nb,
-                     coalesce(sum(g.montant), 0) AS montant
-              """);
+                     """
+                  + montantExpr
+                  + " AS montant ");
       sql.append(body);
       sql.append(
-          """
-           GROUP BY g.produit_id, p.module, p.produit, p.ecran, p.partenaire
-           ORDER BY sum(g.montant) DESC, sum(g.nb) DESC
-           LIMIT 24
-          """);
+          " GROUP BY g.produit_id, p.module, p.produit, p.ecran, p.partenaire ORDER BY "
+              + montantExpr
+              + " DESC, sum(g.nb) DESC LIMIT 24");
       return jdbc.query(
           sql.toString(),
           (rs, rowNum) ->
@@ -256,6 +258,7 @@ public class PilotageAnalyticsRepository {
           q.extraProductKeys(),
           q.transfertRestrictedToExtras());
       body = body + domainFilter;
+      String montantExpr = productMontantExpr("g", q, false);
       var sql =
           new StringBuilder(
               """
@@ -266,14 +269,14 @@ public class PilotageAnalyticsRepository {
                      coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                      coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                      coalesce(sum(g.nb), 0)::bigint AS nb,
-                     coalesce(sum(g.montant), 0) AS montant
-              """);
+                     """
+                  + montantExpr
+                  + " AS montant ");
       sql.append(body);
       sql.append(
-          """
-           GROUP BY 1, g.produit_id, p.module, p.produit, p.ecran, p.partenaire
-           ORDER BY 1, sum(g.montant) DESC, sum(g.nb) DESC
-          """);
+          " GROUP BY 1, g.produit_id, p.module, p.produit, p.ecran, p.partenaire ORDER BY 1, "
+              + montantExpr
+              + " DESC, sum(g.nb) DESC");
       return jdbc.query(
           sql.toString(),
           (rs, rowNum) ->
@@ -391,6 +394,7 @@ public class PilotageAnalyticsRepository {
   private List<ProductTimeseriesRow> loadFaitProductTimeseries(
       PilotageBundleQuery q, List<Integer> produitIds) {
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
+    String montantExpr = productMontantExpr("f", q, true);
     var sql =
         """
         SELECT d.jour::text AS jour,
@@ -400,8 +404,9 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant
-        """
+               """
+            + montantExpr
+            + " AS montant "
             + scoped.fromAndWhere()
             + """
              AND f.produit_id = ANY(?)
@@ -427,6 +432,7 @@ public class PilotageAnalyticsRepository {
 
   private List<ProductMonthlyRow> loadFaitProductMonthly(PilotageBundleQuery q) {
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
+    String montantExpr = productMontantExpr("f", q, true);
     var sql =
         """
         SELECT to_char(date_trunc('month', d.jour::date), 'YYYY-MM') AS mois,
@@ -436,13 +442,13 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant
-        """
+               """
+            + montantExpr
+            + " AS montant "
             + scoped.fromAndWhere()
-            + """
-             GROUP BY 1, f.produit_id, p.module, p.produit, p.ecran, p.partenaire
-             ORDER BY 1, sum(f.montant) DESC, count(*) DESC
-            """;
+            + " GROUP BY 1, f.produit_id, p.module, p.produit, p.ecran, p.partenaire ORDER BY 1, "
+            + montantExpr
+            + " DESC, count(*) DESC";
     return jdbc.query(
         sql,
         (rs, rowNum) ->
@@ -460,6 +466,7 @@ public class PilotageAnalyticsRepository {
 
   private List<ProductRow> loadFaitProducts(PilotageBundleQuery q) {
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
+    String montantExpr = productMontantExpr("f", q, true);
     var sql =
         """
         SELECT f.produit_id,
@@ -468,14 +475,13 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant
-        """
+               """
+            + montantExpr
+            + " AS montant "
             + scoped.fromAndWhere()
-            + """
-             GROUP BY f.produit_id, p.module, p.produit, p.ecran, p.partenaire
-             ORDER BY sum(f.montant) DESC, count(*) DESC
-             LIMIT 24
-            """;
+            + " GROUP BY f.produit_id, p.module, p.produit, p.ecran, p.partenaire ORDER BY "
+            + montantExpr
+            + " DESC, count(*) DESC LIMIT 24";
     return jdbc.query(
         sql,
         (rs, rowNum) ->
@@ -2160,6 +2166,31 @@ public class PilotageAnalyticsRepository {
         money(rs, "commission_fcn"),
         money(rs, "commission_agent"),
         money(rs, "commission_fcn_agent"));
+  }
+
+  /**
+   * Montant produits aligné sur les KPI : conversion CDF/FCN→USD si active, et Succès
+   * seulement quand aucun filtre statut n’est posé.
+   *
+   * @param fait {@code true} = grain fait ({@code s.statut_uniforme}), sinon agrégat grain
+   */
+  private static String productMontantExpr(String alias, PilotageBundleQuery q, boolean fait) {
+    boolean statutScoped = PilotageSqlScope.hasExplicitStatutFilter(q);
+    if (!fait) {
+      return statutScoped
+          ? PilotageMoneySql.sum(alias, "montant", q)
+          : PilotageMoneySql.sumSucces(alias, "montant", q);
+    }
+    if (statutScoped) {
+      return PilotageMoneySql.sum(alias, "montant", q);
+    }
+    String unit =
+        q.convertsToUsd()
+            ? PilotageMoneySql.value(alias, "montant", q)
+            : alias + ".montant";
+    return "coalesce(sum(CASE WHEN s.statut_uniforme = 'Succès' THEN "
+        + unit
+        + " ELSE 0 END), 0)";
   }
 
   /**
