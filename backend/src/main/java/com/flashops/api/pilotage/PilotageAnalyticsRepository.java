@@ -1107,6 +1107,7 @@ public class PilotageAnalyticsRepository {
     Grain grain = resolveAgenceRankGrain(q);
     var scoped =
         PilotageSqlScope.build(jdbc, q, grain.table(), grain.alias(), true, grain.agent());
+    String montantSum = productMontantExpr("g", q, false);
     String grouped =
         withAgenceGeo(scoped.fromAndWhere(), "d")
             + """
@@ -1123,14 +1124,16 @@ public class PilotageAnalyticsRepository {
                d.latitude,
                d.longitude,
                coalesce(sum(g.nb), 0)::bigint AS nb,
-               coalesce(sum(g.montant), 0) AS montant,
+               """
+            + montantSum
+            + """
+                AS montant,
                coalesce(nullif(btrim(d.categorie), ''), '') AS categorie
         """
             + grouped
-            + """
-             ORDER BY sum(g.montant) DESC, sum(g.nb) DESC
-             LIMIT ?
-            """;
+            + " ORDER BY "
+            + montantSum
+            + " DESC, sum(g.nb) DESC LIMIT ?";
     var args = new ArrayList<>(scoped.args());
     args.add(limit);
     return jdbc.query(sql, this::mapAgenceGeo, args.toArray());
@@ -1138,6 +1141,7 @@ public class PilotageAnalyticsRepository {
 
   private List<AgenceGeoRow> loadFaitGeoAgences(PilotageBundleQuery q, int limit) {
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
+    String montantSum = productMontantExpr("f", q, true);
     String from = scoped.fromAndWhere();
     if (scoped.agenceAlias() == null) {
       from =
@@ -1185,12 +1189,16 @@ public class PilotageAnalyticsRepository {
             + ag
             + ".longitude,"
             + " count(*)::bigint AS nb,"
-            + " coalesce(sum(f.montant), 0) AS montant,"
+            + " "
+            + montantSum
+            + " AS montant,"
             + " coalesce(nullif(btrim("
             + ag
             + ".categorie), ''), '') AS categorie"
             + grouped
-            + " ORDER BY sum(f.montant) DESC, count(*) DESC LIMIT ?";
+            + " ORDER BY "
+            + montantSum
+            + " DESC, count(*) DESC LIMIT ?";
     var args = new ArrayList<>(scoped.args());
     args.add(limit);
     return jdbc.query(sql, this::mapAgenceGeo, args.toArray());
@@ -1296,9 +1304,11 @@ public class PilotageAnalyticsRepository {
 
   private List<AgencePeriodiqueRow> loadGrainAgencesPeriodiques(
       PilotageBundleQuery q, String trunc, boolean worst, boolean byVolume) {
+    String montantSum = PilotageMoneySql.sum("g", "montant", q);
     String order =
         " ORDER BY periode DESC, "
-            + orderByMontantVolume("sum(g.montant)", "sum(g.nb)", worst, byVolume)
+            + orderByMontantVolume(
+                    PilotageMoneySql.sumRaw("g", "montant", q), "sum(g.nb)", worst, byVolume)
                 .replace(" ORDER BY ", "");
     Grain grain = resolveAgenceRankGrain(q);
     var scoped =
@@ -1306,7 +1316,8 @@ public class PilotageAnalyticsRepository {
     String periodSelect = periodSelectSql("g.jour", trunc);
     String periodGroup = periodGroupSql("g.jour", trunc);
     String grouped =
-        withAgenceGeo(scoped.fromAndWhere(), "d")
+        withAgenceGeo(
+                PilotageSqlScope.restrictToSuccesIfNoStatut(q, "g", scoped.fromAndWhere()), "d")
             + """
              AND g.agence_id <> 0
              GROUP BY
@@ -1328,8 +1339,9 @@ public class PilotageAnalyticsRepository {
             + AGENCE_GEO_SELECT
             + """
                coalesce(sum(g.nb), 0)::bigint AS nb,
-               coalesce(sum(g.montant), 0) AS montant,
-        """
+               """
+            + montantSum
+            + " AS montant, "
             + commissionSelect(grain.table(), "g", q)
             + grouped
             + order;
@@ -1338,12 +1350,14 @@ public class PilotageAnalyticsRepository {
 
   private List<AgencePeriodiqueRow> loadFaitAgencesPeriodiques(
       PilotageBundleQuery q, String trunc, boolean worst, boolean byVolume) {
+    String montantSum = PilotageMoneySql.sum("f", "montant", q);
     String order =
         " ORDER BY periode DESC, "
-            + orderByMontantVolume("sum(f.montant)", "count(*)", worst, byVolume)
+            + orderByMontantVolume(
+                    PilotageMoneySql.sumRaw("f", "montant", q), "count(*)", worst, byVolume)
                 .replace(" ORDER BY ", "");
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
-    String from = scoped.fromAndWhere();
+    String from = PilotageSqlScope.restrictToSuccesIfNoStatut(q, "s", scoped.fromAndWhere());
     if (scoped.agenceAlias() == null) {
       from =
           from.replaceFirst(
@@ -1376,8 +1390,9 @@ public class PilotageAnalyticsRepository {
             + AGENCE_GEO_SELECT
             + """
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant,
-        """
+               """
+            + montantSum
+            + " AS montant, "
             + commissionSelect("pilotage.fait_operation", "f", q)
             + grouped
             + order;
@@ -1466,10 +1481,16 @@ public class PilotageAnalyticsRepository {
         PilotageSqlScope.build(jdbc, q, grain.table(), grain.alias(), true, grain.agent());
     String periodSelect = periodSelectSql("g.jour", trunc);
     String periodGroup = periodGroupSql("g.jour", trunc);
-    String from = ensureProduitJoin(withAgenceGeo(scoped.fromAndWhere(), "d"), "g");
+    String montantSum = PilotageMoneySql.sum("g", "montant", q);
+    String from =
+        ensureProduitJoin(
+            withAgenceGeo(
+                PilotageSqlScope.restrictToSuccesIfNoStatut(q, "g", scoped.fromAndWhere()), "d"),
+            "g");
     String order =
         " ORDER BY periode DESC, "
-            + orderByMontantVolume("sum(g.montant)", "sum(g.nb)", worst, byVolume)
+            + orderByMontantVolume(
+                    PilotageMoneySql.sumRaw("g", "montant", q), "sum(g.nb)", worst, byVolume)
                 .replace(" ORDER BY ", "");
     StringBuilder sql = new StringBuilder();
     sql.append("SELECT ").append(periodSelect);
@@ -1488,8 +1509,8 @@ public class PilotageAnalyticsRepository {
         """
          AS produit,
         coalesce(sum(g.nb), 0)::bigint AS nb,
-        coalesce(sum(g.montant), 0) AS montant,
         """);
+    sql.append(montantSum).append(" AS montant, ");
     sql.append(commissionSelect(grain.table(), "g", q));
     sql.append(from);
     sql.append(
@@ -1511,7 +1532,8 @@ public class PilotageAnalyticsRepository {
   private List<AgenceProduitPeriodiqueRow> loadFaitAgencesProduitsPeriodiques(
       PilotageBundleQuery q, String trunc, boolean worst, boolean byVolume) {
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
-    String from = scoped.fromAndWhere();
+    String montantSum = PilotageMoneySql.sum("f", "montant", q);
+    String from = PilotageSqlScope.restrictToSuccesIfNoStatut(q, "s", scoped.fromAndWhere());
     if (scoped.agenceAlias() == null) {
       from =
           from.replaceFirst(
@@ -1524,7 +1546,8 @@ public class PilotageAnalyticsRepository {
     String periodGroup = periodGroupSql("d.jour", trunc);
     String order =
         " ORDER BY periode DESC, "
-            + orderByMontantVolume("sum(f.montant)", "count(*)", worst, byVolume)
+            + orderByMontantVolume(
+                    PilotageMoneySql.sumRaw("f", "montant", q), "count(*)", worst, byVolume)
                 .replace(" ORDER BY ", "");
     StringBuilder sql = new StringBuilder();
     sql.append("SELECT ").append(periodSelect);
@@ -1540,8 +1563,8 @@ public class PilotageAnalyticsRepository {
         """
          AS produit,
         count(*)::bigint AS nb,
-        coalesce(sum(f.montant), 0) AS montant,
         """);
+    sql.append(montantSum).append(" AS montant, ");
     sql.append(commissionSelect("pilotage.fait_operation", "f", q));
     sql.append(from);
     sql.append(
@@ -1656,7 +1679,9 @@ public class PilotageAnalyticsRepository {
       boolean worst,
       boolean withTotal,
       boolean byVolume) {
-    String order = orderByMontantVolume("sum(g.montant)", "sum(g.nb)", worst, byVolume);
+    String montantSum = PilotageMoneySql.sum("g", "montant", q);
+    String order =
+        orderByMontantVolume(PilotageMoneySql.sumRaw("g", "montant", q), "sum(g.nb)", worst, byVolume);
     Grain grain = resolveAgenceRankGrain(q);
     var scoped =
         PilotageSqlScope.build(jdbc, q, grain.table(), grain.alias(), true, grain.agent());
@@ -1688,8 +1713,9 @@ public class PilotageAnalyticsRepository {
             + AGENCE_GEO_SELECT
             + """
                coalesce(sum(g.nb), 0)::bigint AS nb,
-               coalesce(sum(g.montant), 0) AS montant,
-        """
+               """
+            + montantSum
+            + " AS montant, "
             + commissionSelect(grain.table(), "g", q)
             + grouped
             + order
@@ -1710,7 +1736,9 @@ public class PilotageAnalyticsRepository {
       boolean worst,
       boolean withTotal,
       boolean byVolume) {
-    String order = orderByMontantVolume("sum(f.montant)", "count(*)", worst, byVolume);
+    String montantSum = PilotageMoneySql.sum("f", "montant", q);
+    String order =
+        orderByMontantVolume(PilotageMoneySql.sumRaw("f", "montant", q), "count(*)", worst, byVolume);
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
     String from = PilotageSqlScope.restrictToSuccesIfNoStatut(q, "s", scoped.fromAndWhere());
     if (scoped.agenceAlias() == null) {
@@ -1746,8 +1774,9 @@ public class PilotageAnalyticsRepository {
             + AGENCE_GEO_SELECT
             + """
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant,
-        """
+               """
+            + montantSum
+            + " AS montant, "
             + commissionSelect("pilotage.fait_operation", "f", q)
             + grouped
             + order
@@ -1874,10 +1903,14 @@ public class PilotageAnalyticsRepository {
 
   private CouloirClassement loadGrainTopCorridors(
       PilotageBundleQuery q, int limit, int offset, boolean worst, boolean withTotal) {
-    String order = orderByMontantVolume("sum(g.montant)", "sum(g.nb)", worst, true);
+    String montantSum = PilotageMoneySql.sum("g", "montant", q);
+    String order =
+        orderByMontantVolume(PilotageMoneySql.sumRaw("g", "montant", q), "sum(g.nb)", worst, true);
     var scoped =
         PilotageSqlScope.build(jdbc, q, "pilotage.agg_couloir_jour", "g", q.usesAgenceGrain(), false);
-    String base = withCorridorPaysJoins(scoped.fromAndWhere());
+    String base =
+        withCorridorPaysJoins(
+            PilotageSqlScope.restrictToSuccesIfNoStatut(q, "g", scoped.fromAndWhere()));
     String groupSql =
         base
             + """
@@ -1903,8 +1936,9 @@ public class PilotageAnalyticsRepository {
                  || ' → '
                  || coalesce(nullif(btrim(pd.libelle), ''), 'Pays ' || g.pays_destination_id::text) AS label,
                coalesce(sum(g.nb), 0)::bigint AS nb,
-               coalesce(sum(g.montant), 0) AS montant
-        """
+               """
+            + montantSum
+            + " AS montant "
             + groupSql
             + order
             + """
@@ -1919,9 +1953,13 @@ public class PilotageAnalyticsRepository {
 
   private CouloirClassement loadFaitTopCorridors(
       PilotageBundleQuery q, int limit, int offset, boolean worst, boolean withTotal) {
-    String order = orderByMontantVolume("sum(f.montant)", "count(*)", worst, true);
+    String montantSum = PilotageMoneySql.sum("f", "montant", q);
+    String order =
+        orderByMontantVolume(PilotageMoneySql.sumRaw("f", "montant", q), "count(*)", worst, true);
     var scoped = PilotageSqlScope.buildFait(jdbc, q);
-    String base = withCorridorPaysJoinsFait(scoped.fromAndWhere());
+    String base =
+        withCorridorPaysJoinsFait(
+            PilotageSqlScope.restrictToSuccesIfNoStatut(q, "s", scoped.fromAndWhere()));
     String groupSql =
         base
             + """
@@ -1947,8 +1985,9 @@ public class PilotageAnalyticsRepository {
                  || ' → '
                  || coalesce(nullif(btrim(pd.libelle), ''), 'Pays ' || f.pays_destination_id::text) AS label,
                count(*)::bigint AS nb,
-               coalesce(sum(f.montant), 0) AS montant
-        """
+               """
+            + montantSum
+            + " AS montant "
             + groupSql
             + order
             + """
