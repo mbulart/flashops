@@ -551,7 +551,8 @@ export function buildPilotageProductDonut(
   products: PilotageProductSlice[],
   theme: ThemeMode,
   metric: PilotageProductMetric = 'montant',
-  options?: PilotageProductChartOptions
+  options?: PilotageProductChartOptions,
+  devise = 'USD'
 ): ChartConfiguration {
   const top = topProductsByMetric(products, metric, resolveProductLimit(options?.limit, 8));
   const labels = top.map((p) => productLabel(p));
@@ -621,7 +622,7 @@ export function buildPilotageProductDonut(
               const formatted =
                 metric === 'volume'
                   ? formatNumberFr(value, { maximumFractionDigits: 0 })
-                  : formatNumberFr(value);
+                  : formatValeurFr(value, devise);
               return share
                 ? `${item.label} : ${formatted} (${share})`
                 : `${item.label} : ${formatted}`;
@@ -637,7 +638,8 @@ export function buildPilotageProductBar(
   products: PilotageProductSlice[],
   theme: ThemeMode,
   metric: PilotageProductMetric = 'montant',
-  options?: PilotageProductChartOptions
+  options?: PilotageProductChartOptions,
+  devise = 'USD'
 ): ChartConfiguration {
   const top = topProductsByMetric(products, metric, resolveProductLimit(options?.limit, 10));
   const dark = theme === 'dark';
@@ -686,7 +688,7 @@ export function buildPilotageProductBar(
               const formatted =
                 metric === 'volume'
                   ? formatNumberFr(value, { maximumFractionDigits: 0 })
-                  : formatNumberFr(value);
+                  : formatValeurFr(value, devise);
               return share ? `${label} : ${formatted} (${share})` : `${label} : ${formatted}`;
             },
           },

@@ -1751,8 +1751,8 @@ export class PilotagePageComponent implements OnInit, OnDestroy {
     }
     if (!b?.products?.length) return null;
     return view === 'donut'
-      ? buildPilotageProductDonut(b.products, theme, metric, { limit: showAll ? null : 8 })
-      : buildPilotageProductBar(b.products, theme, metric, { limit: showAll ? null : 10 });
+      ? buildPilotageProductDonut(b.products, theme, metric, { limit: showAll ? null : 8 }, b.devise)
+      : buildPilotageProductBar(b.products, theme, metric, { limit: showAll ? null : 10 }, b.devise);
   });
 
   formatNumberFr = formatNumberFr;
