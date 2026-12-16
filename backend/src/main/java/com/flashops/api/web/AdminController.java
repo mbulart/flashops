@@ -124,4 +124,10 @@ public class AdminController {
     accessTokens.revoke(actorId, id);
     return Map.of("status", "ok");
   }
+
+  @GetMapping("/access-tokens/{id}/secret")
+  public Map<String, AdminDtos.AccessTokenSecret> revealAccessToken(@PathVariable long id) {
+    int actorId = AuthSupport.currentUserId();
+    return Map.of("data", accessTokens.reveal(actorId, id));
+  }
 }

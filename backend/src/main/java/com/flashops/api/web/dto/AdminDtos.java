@@ -120,6 +120,7 @@ public final class AdminDtos {
       AccessTokenUserBrief user,
       String scopes,
       @JsonProperty("is_active") boolean isActive,
+      @JsonProperty("can_copy") boolean canCopy,
       @JsonProperty("created_by") Integer createdBy,
       @JsonProperty("last_used_at") Instant lastUsedAt,
       @JsonProperty("created_at") Instant createdAt,
@@ -133,4 +134,6 @@ public final class AdminDtos {
 
   public record AccessTokenCreateResult(
       AccessTokenRow token, @JsonProperty("plain_token") String plainToken) {}
+
+  public record AccessTokenSecret(Long id, @JsonProperty("plain_token") String plainToken) {}
 }

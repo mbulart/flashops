@@ -70,6 +70,7 @@ public class AccessTokenService {
     j.setNom(body.name().trim());
     j.setUtilisateur(owner);
     j.setEmpreinteJeton(sha256(plain));
+    j.setSecretStocke(plain);
     j.setPrefixe(prefix);
     j.setScopes(scopes);
     j.setActif(body.isActive());
@@ -77,6 +78,24 @@ public class AccessTokenService {
     jetons.save(j);
 
     return new AdminDtos.AccessTokenCreateResult(toRow(j), plain);
+  }
+
+  /** Renvoie le secret stocké — SUPER_ADMIN uniquement (copie permanente). */
+  public AdminDtos.AccessTokenSecret reveal(int actorId, long id) {
+    requireTokenAdmin(actorId);
+    JetonAccesApi j =
+        jetons
+            .findWithUserById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "token not found"));
+    if (j.getRevoqueLe() != null || !j.isActif()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "token revoked");
+    }
+    String secret = j.getSecretStocke();
+    if (secret == null || secret.isBlank()) {
+      throw new ResponseStatusException(
+          HttpStatus.GONE, "secret unavailable — recreate the token");
+    }
+    return new AdminDtos.AccessTokenSecret(j.getId(), secret);
   }
 
   @Transactional
@@ -162,13 +181,16 @@ public class AccessTokenService {
             ? null
             : new AdminDtos.AccessTokenUserBrief(u.getId(), u.getCourriel(), u.getNomComplet());
     Integer createdBy = j.getCreePar() == null ? null : j.getCreePar().getId();
+    boolean active = j.isActif() && j.getRevoqueLe() == null;
+    boolean canCopy = active && j.getSecretStocke() != null && !j.getSecretStocke().isBlank();
     return new AdminDtos.AccessTokenRow(
         j.getId(),
         j.getNom(),
         j.getPrefixe(),
         user,
         j.getScopes(),
-        j.isActif() && j.getRevoqueLe() == null,
+        active,
+        canCopy,
         createdBy,
         j.getDerniereUtilisationLe(),
         j.getCreeLe(),

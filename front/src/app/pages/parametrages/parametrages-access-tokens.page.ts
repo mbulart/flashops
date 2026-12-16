@@ -34,7 +34,7 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
                 <th>Statut</th>
                 <th>Dernier usage</th>
                 @if (auth.isSuperAdmin()) {
-                  <th class="text-end" style="width: 6rem"></th>
+                  <th class="text-end" style="width: 9rem"></th>
                 }
               </tr>
             </thead>
@@ -50,7 +50,26 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
                       —
                     }
                   </td>
-                  <td><code>{{ token.token_prefix }}…</code></td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <code>{{ token.token_prefix }}…</code>
+                      @if (token.is_active && token.can_copy) {
+                        <button
+                          type="button"
+                          class="btn btn-outline-secondary btn-sm py-0 px-2"
+                          title="Copier le jeton"
+                          [disabled]="busyId() === token.id"
+                          (click)="copyToken(token)"
+                        >
+                          <i
+                            class="bi"
+                            [class.bi-clipboard]="copiedId() !== token.id"
+                            [class.bi-check2]="copiedId() === token.id"
+                          ></i>
+                        </button>
+                      }
+                    </div>
+                  </td>
                   <td class="small"><code>{{ token.scopes }}</code></td>
                   <td>
                     <span
@@ -65,7 +84,18 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
                     {{ token.last_used_at ? (token.last_used_at | date: 'dd/MM/yyyy HH:mm') : 'Jamais' }}
                   </td>
                   @if (auth.isSuperAdmin()) {
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
+                      @if (token.is_active && token.can_copy) {
+                        <button
+                          type="button"
+                          class="btn btn-outline-primary btn-sm me-1"
+                          [disabled]="busyId() === token.id"
+                          (click)="copyToken(token)"
+                        >
+                          <i class="bi bi-clipboard me-1"></i>
+                          {{ copiedId() === token.id ? 'Copié' : 'Copier' }}
+                        </button>
+                      }
                       @if (token.is_active) {
                         <button
                           type="button"
@@ -168,6 +198,7 @@ export class ParametragesAccessTokensPageComponent {
   readonly busyId = signal<number | null>(null);
   readonly plainToken = signal<string | null>(null);
   readonly copied = signal(false);
+  readonly copiedId = signal<number | null>(null);
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   form: AccessTokenInput & { scopes: string } = {
@@ -184,14 +215,39 @@ export class ParametragesAccessTokensPageComponent {
   async copyPlainToken(): Promise<void> {
     const token = this.plainToken();
     if (!token) return;
+    await this.writeClipboard(token);
+    this.copied.set(true);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
+  }
+
+  async copyToken(token: AccessToken): Promise<void> {
+    this.busyId.set(token.id);
     try {
-      await navigator.clipboard.writeText(token);
-      this.copied.set(true);
-      this.toast.success('Jeton copié dans le presse-papiers.');
+      const res = await firstValueFrom(this.admin.revealAccessToken(token.id));
+      const plain = res.data?.plain_token;
+      if (!plain) {
+        this.toast.error('Secret indisponible — recréez le jeton.');
+        return;
+      }
+      await this.writeClipboard(plain);
+      this.copiedId.set(token.id);
       if (this.copiedTimer) clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
+      this.copiedTimer = setTimeout(() => this.copiedId.set(null), 2000);
+    } catch {
+      this.toast.error('Impossible de récupérer / copier le jeton.');
+    } finally {
+      this.busyId.set(null);
+    }
+  }
+
+  private async writeClipboard(value: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(value);
+      this.toast.success('Jeton copié dans le presse-papiers.');
     } catch {
       this.toast.error('Impossible de copier le jeton.');
+      throw new Error('clipboard');
     }
   }
 

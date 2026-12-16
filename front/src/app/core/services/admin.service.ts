@@ -119,6 +119,12 @@ export class AdminService {
     return this.http.delete<{ status: string }>(`${this.baseUrl}/access-tokens/${id}`);
   }
 
+  revealAccessToken(id: number) {
+    return this.http.get<{ data: { id: number; plain_token: string } }>(
+      `${this.baseUrl}/access-tokens/${id}/secret`
+    );
+  }
+
   listActions(page = 0, pageSize = 25) {
     return this.http.get<{ data: PagedUserActions }>(`${this.baseUrl}/actions`, {
       params: { page: String(page), page_size: String(pageSize) },

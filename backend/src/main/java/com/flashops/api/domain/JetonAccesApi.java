@@ -31,6 +31,10 @@ public class JetonAccesApi {
   @Column(name = "empreinte_jeton", nullable = false, unique = true, length = 64)
   private String empreinteJeton;
 
+  /** Secret en clair pour copie SUPER_ADMIN (jamais exposé hors reveal). */
+  @Column(name = "secret_stocke", length = 128)
+  private String secretStocke;
+
   @Column(nullable = false, length = 24)
   private String prefixe;
 
@@ -99,6 +103,14 @@ public class JetonAccesApi {
 
   public void setEmpreinteJeton(String empreinteJeton) {
     this.empreinteJeton = empreinteJeton;
+  }
+
+  public String getSecretStocke() {
+    return secretStocke;
+  }
+
+  public void setSecretStocke(String secretStocke) {
+    this.secretStocke = secretStocke;
   }
 
   public String getPrefixe() {

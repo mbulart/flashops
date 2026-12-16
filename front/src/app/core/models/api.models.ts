@@ -191,6 +191,7 @@ export interface AccessToken {
   user: AccessTokenUserBrief | null;
   scopes: string;
   is_active: boolean;
+  can_copy?: boolean;
   created_by?: number | null;
   last_used_at?: string | null;
   created_at?: string;

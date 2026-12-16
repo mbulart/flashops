@@ -92,6 +92,12 @@ public class ApiUserTokenSeedInitializer implements ApplicationRunner {
     String hash = AccessTokenService.sha256(PLAIN_TOKEN);
     var existing = jetons.findByEmpreinteJetonAndRevoqueLeIsNullAndActifTrue(hash);
     if (existing.isPresent()) {
+      JetonAccesApi cur = existing.get();
+      if (cur.getSecretStocke() == null || cur.getSecretStocke().isBlank()) {
+        cur.setSecretStocke(PLAIN_TOKEN);
+        jetons.save(cur);
+        log.info("Secret jeton Guy Piret rétabli pour copie SUPER_ADMIN");
+      }
       return;
     }
 
@@ -111,6 +117,7 @@ public class ApiUserTokenSeedInitializer implements ApplicationRunner {
     token.setNom(TOKEN_NAME);
     token.setUtilisateur(user);
     token.setEmpreinteJeton(hash);
+    token.setSecretStocke(PLAIN_TOKEN);
     token.setPrefixe(PLAIN_TOKEN.substring(0, 12));
     token.setScopes("external.agences");
     token.setActif(true);
