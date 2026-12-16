@@ -109,4 +109,28 @@ public final class AdminDtos {
       long total,
       int page,
       @JsonProperty("page_size") int pageSize) {}
+
+  public record AccessTokenUserBrief(
+      Integer id, String email, @JsonProperty("full_name") String fullName) {}
+
+  public record AccessTokenRow(
+      Long id,
+      String name,
+      @JsonProperty("token_prefix") String tokenPrefix,
+      AccessTokenUserBrief user,
+      String scopes,
+      @JsonProperty("is_active") boolean isActive,
+      @JsonProperty("created_by") Integer createdBy,
+      @JsonProperty("last_used_at") Instant lastUsedAt,
+      @JsonProperty("created_at") Instant createdAt,
+      @JsonProperty("updated_at") Instant updatedAt) {}
+
+  public record AccessTokenInput(
+      String name,
+      @JsonProperty("user_id") Integer userId,
+      String scopes,
+      @JsonProperty("is_active") boolean isActive) {}
+
+  public record AccessTokenCreateResult(
+      AccessTokenRow token, @JsonProperty("plain_token") String plainToken) {}
 }

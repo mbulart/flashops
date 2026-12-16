@@ -36,8 +36,12 @@ export class AuthService {
     return localStorage.getItem(REFRESH_KEY);
   }
 
+  isSuperAdmin(): boolean {
+    return this.roleCode() === 'SUPER_ADMIN';
+  }
+
   can(permission: string): boolean {
-    if (this.roleCode() === 'SUPER_ADMIN') return true;
+    if (this.isSuperAdmin()) return true;
     return this.permissionCodes().includes(permission);
   }
 

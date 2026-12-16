@@ -178,11 +178,18 @@ export interface LoginResponse {
   tokens: AuthTokens;
 }
 
+export interface AccessTokenUserBrief {
+  id: number;
+  email: string;
+  full_name: string;
+}
+
 export interface AccessToken {
   id: number;
   name: string;
   token_prefix: string;
-  role: Role;
+  user: AccessTokenUserBrief | null;
+  scopes: string;
   is_active: boolean;
   created_by?: number | null;
   last_used_at?: string | null;
@@ -192,7 +199,8 @@ export interface AccessToken {
 
 export interface AccessTokenInput {
   name: string;
-  role_id: number;
+  user_id: number;
+  scopes?: string;
   is_active: boolean;
 }
 

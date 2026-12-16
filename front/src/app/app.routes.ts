@@ -174,6 +174,7 @@ export const routes: Routes = [
             'auth.utilisateurs.lire',
             'auth.roles.lire',
             'auth.permissions.lire',
+            'auth.access_tokens.lire',
             'auth.parametres.lire',
             'audit.actions.lire',
             'referentiels.geo.synchroniser',
@@ -201,6 +202,14 @@ export const routes: Routes = [
                 (m) => m.ParametragesPermissionsPageComponent
               ),
             canActivate: [permissionGuard('auth.permissions.lire')],
+          },
+          {
+            path: 'jetons-api',
+            loadComponent: () =>
+              import('./pages/parametrages/parametrages-access-tokens.page').then(
+                (m) => m.ParametragesAccessTokensPageComponent
+              ),
+            canActivate: [permissionGuard('auth.access_tokens.lire')],
           },
           {
             path: 'systeme',

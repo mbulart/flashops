@@ -35,6 +35,7 @@ export class ParametragesLayoutPageComponent {
     { label: 'Utilisateurs', path: '/parametrages/utilisateurs', permission: 'auth.utilisateurs.lire' },
     { label: 'Rôles', path: '/parametrages/roles', permission: 'auth.roles.lire' },
     { label: 'Permissions', path: '/parametrages/permissions', permission: 'auth.permissions.lire' },
+    { label: 'Jetons API', path: '/parametrages/jetons-api', permission: 'auth.access_tokens.lire' },
     { label: 'Réglages système', path: '/parametrages/systeme', permission: 'auth.parametres.lire' },
     { label: 'Produits vitrine', path: '/parametrages/vitrine', permission: 'auth.parametres.lire' },
     { label: 'Référentiels', path: '/parametrages/referentiels', permission: 'referentiels.zones.ecrire' },
@@ -45,6 +46,9 @@ export class ParametragesLayoutPageComponent {
     return this.items.filter((i) => {
       if (i.path === '/parametrages/referentiels') {
         return this.auth.can('referentiels.geo.synchroniser') || this.auth.can('referentiels.zones.ecrire');
+      }
+      if (i.path === '/parametrages/jetons-api') {
+        return this.auth.isSuperAdmin() || this.auth.can('auth.access_tokens.lire');
       }
       return this.auth.can(i.permission);
     });
