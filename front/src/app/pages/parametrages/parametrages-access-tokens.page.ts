@@ -125,8 +125,13 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
               </div>
               @if (plainToken()) {
                 <div class="alert alert-warning mb-0">
-                  <div class="fw-semibold mb-1">Jeton créé — copiez-le maintenant (non reaffichable)</div>
-                  <code class="user-select-all">{{ plainToken() }}</code>
+                  <div class="fw-semibold mb-2">Jeton créé — copiez-le maintenant (non réaffichable)</div>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <code class="user-select-all flex-grow-1 text-break">{{ plainToken() }}</code>
+                    <button type="button" class="btn btn-sm btn-dark" (click)="copyPlainToken()">
+                      <i class="bi bi-clipboard me-1"></i>{{ copied() ? 'Copié' : 'Copier' }}
+                    </button>
+                  </div>
                 </div>
               }
             </div>
@@ -134,7 +139,11 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
               <button type="button" class="btn btn-outline-secondary" (click)="closeEditor()" [disabled]="saving()">
                 {{ plainToken() ? 'Fermer' : 'Annuler' }}
               </button>
-              @if (!plainToken()) {
+              @if (plainToken()) {
+                <button type="button" class="btn btn-primary" (click)="copyPlainToken()">
+                  <i class="bi bi-clipboard me-1"></i>{{ copied() ? 'Copié' : 'Copier le jeton' }}
+                </button>
+              } @else {
                 <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">
                   {{ saving() ? 'Création…' : 'Créer' }}
                 </button>
@@ -158,6 +167,8 @@ export class ParametragesAccessTokensPageComponent {
   readonly saving = signal(false);
   readonly busyId = signal<number | null>(null);
   readonly plainToken = signal<string | null>(null);
+  readonly copied = signal(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   form: AccessTokenInput & { scopes: string } = {
     name: '',
@@ -168,6 +179,20 @@ export class ParametragesAccessTokensPageComponent {
 
   constructor() {
     void this.reload();
+  }
+
+  async copyPlainToken(): Promise<void> {
+    const token = this.plainToken();
+    if (!token) return;
+    try {
+      await navigator.clipboard.writeText(token);
+      this.copied.set(true);
+      this.toast.success('Jeton copié dans le presse-papiers.');
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      this.toast.error('Impossible de copier le jeton.');
+    }
   }
 
   async reload(): Promise<void> {
@@ -188,6 +213,7 @@ export class ParametragesAccessTokensPageComponent {
 
   openCreate(): void {
     this.plainToken.set(null);
+    this.copied.set(false);
     this.form = { name: '', user_id: 0, scopes: 'external.agences', is_active: true };
     this.editorOpen.set(true);
   }
@@ -195,6 +221,7 @@ export class ParametragesAccessTokensPageComponent {
   closeEditor(): void {
     this.editorOpen.set(false);
     this.plainToken.set(null);
+    this.copied.set(false);
   }
 
   async save(): Promise<void> {
