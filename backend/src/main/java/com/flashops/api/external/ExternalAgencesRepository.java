@@ -74,10 +74,21 @@ public class ExternalAgencesRepository {
     args.add(produitIds.toArray(new Integer[0]));
 
     if (categories != null && !categories.isEmpty()) {
-      sql.append(" AND lower(btrim(a.categorie)) = ANY(?) ");
+      // Mot-clé dans categorie OU groupe SAG (ex. SAG, CFC, FMI).
+      sql.append(
+          """
+           AND EXISTS (
+             SELECT 1
+             FROM unnest(?) AS cat(val)
+             WHERE lower(btrim(coalesce(a.categorie, ''))) LIKE ('%' || cat.val || '%')
+                OR lower(btrim(coalesce(gs.libelle, ''))) LIKE ('%' || cat.val || '%')
+                OR lower(btrim(coalesce(gs.code, ''))) LIKE ('%' || cat.val || '%')
+           )
+          """);
       args.add(
           categories.stream()
               .map(c -> c.trim().toLowerCase(Locale.ROOT))
+              .filter(c -> !c.isEmpty())
               .distinct()
               .toArray(String[]::new));
     }
