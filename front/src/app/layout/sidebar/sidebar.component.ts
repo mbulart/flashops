@@ -217,6 +217,12 @@ export class SidebarComponent implements OnInit {
           icon: 'bi bi-cash-coin',
           permission: ['dashboard.voir', 'agences.lire'],
         },
+        {
+          label: 'Analyse agence',
+          path: '/analyse',
+          icon: 'bi bi-search',
+          permission: ['dashboard.voir', 'agences.lire', 'transactions.lire'],
+        },
       ],
     },
     {
