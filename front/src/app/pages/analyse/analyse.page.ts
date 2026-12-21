@@ -89,6 +89,9 @@ import {
               [loader]="loadAgencies"
               (selectedIdChange)="onAgence($event)"
             />
+            @if (agenceLabel()) {
+              <div class="small text-muted mt-1">{{ agenceLabel() }}</div>
+            }
           </div>
           <div class="filter-field">
             <label class="form-label" for="analyse-from">Du</label>
@@ -149,7 +152,7 @@ import {
 
       <div [class.analyse-fs]="fullscreen() === 'lecture'">
         <app-section-card title="Lecture" subtitle="Interprétation de la période filtrée">
-          <button actions type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleFs('lecture')">
+          <button actions type="button" class="btn btn-sm btn-outline-secondary" aria-label="Plein écran lecture" (click)="toggleFs('lecture')">
             <i class="bi" [class.bi-fullscreen]="fullscreen() !== 'lecture'" [class.bi-fullscreen-exit]="fullscreen() === 'lecture'"></i>
           </button>
           @for (p of s.lecture; track p) {
@@ -270,7 +273,7 @@ import {
     <div [class.analyse-fs]="fullscreen() === 'croisement'">
       <app-section-card
         title="Croisement réseau"
-        subtitle="Les 8 wallets les plus actifs ici, recherchés sur les autres agences. Limité à 31 jours."
+        subtitle="Les 8 wallets les plus actifs ici, recherchés sur les autres agences. Au-delà de 31 jours, le croisement porte sur les 31 derniers jours."
         [noPadding]="true"
       >
         <button actions type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleFs('croisement')">
@@ -284,6 +287,9 @@ import {
           } @else if (!c.items.length) {
             <p class="text-muted p-3 mb-0">Aucun wallet numérique à croiser.</p>
           } @else {
+            @if (c.raison) {
+              <p class="text-muted px-3 pt-3 mb-0">{{ c.raison }}</p>
+            }
             <div class="table-responsive">
               <table class="table table-sm mb-0 align-middle">
                 <thead>
@@ -483,6 +489,7 @@ export class AnalysePageComponent implements OnInit {
   readonly fluxMore = signal(false);
   readonly fluxLoading = signal(false);
   readonly fullscreen = signal<string | null>(null);
+  readonly agenceLabel = signal('');
 
   private nextDate: string | null = null;
   private nextId: number | null = null;
@@ -506,6 +513,7 @@ export class AnalysePageComponent implements OnInit {
       this.api.resolve(q).subscribe({
         next: (agence) => {
           this.agenceId = agence.agence_id;
+          this.agenceLabel.set(`${this.flashId(agence)} · ${agence.nom}`);
           this.lancer();
         },
         error: () => this.toast.error('Agence introuvable'),
@@ -515,6 +523,7 @@ export class AnalysePageComponent implements OnInit {
 
   onAgence(id: number | null): void {
     this.agenceId = id;
+    if (id == null) this.agenceLabel.set('');
   }
 
   applyPreset(id: PeriodPresetId): void {
@@ -547,6 +556,7 @@ export class AnalysePageComponent implements OnInit {
       next: (data) => {
         if (token !== this.runToken) return;
         this.synthese.set(data);
+        this.agenceLabel.set(`${this.flashId(data.agence)} · ${data.agence.nom}`);
         this.loadSerie(token, agenceId, periode);
       },
       error: (err) => {

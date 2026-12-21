@@ -247,14 +247,18 @@ public class AgenceAnalyseService {
 
   public Croisement croisement(int agenceId, LocalDate from, LocalDate to) {
     requireAgence(agenceId);
-    if (from == null || to == null || ChronoUnit.DAYS.between(from, to) > 31) {
-      return new Croisement(
-          false,
-          "Le croisement réseau est limité à 31 jours. Réduisez la période pour chercher les mêmes wallets sur d'autres agences.",
-          List.of());
+    LocalDate croiseFrom = from;
+    LocalDate croiseTo = to;
+    String raison = null;
+    if (croiseTo == null) {
+      croiseTo = LocalDate.now();
     }
-    List<CroisementRow> rows = repository.loadCroisement(agenceId, from, to);
-    return new Croisement(true, null, rows);
+    if (croiseFrom == null || ChronoUnit.DAYS.between(croiseFrom, croiseTo) > 31) {
+      croiseFrom = croiseTo.minusDays(30);
+      raison = "Croisement limité aux 31 derniers jours de la période filtrée.";
+    }
+    List<CroisementRow> rows = repository.loadCroisement(agenceId, croiseFrom, croiseTo);
+    return new Croisement(true, raison, rows);
   }
 
   public FluxPage flux(int agenceId, LocalDate from, LocalDate to, String afterDate, Long afterId, int size) {
@@ -291,7 +295,9 @@ public class AgenceAnalyseService {
 
   private static String money(BigDecimal value) {
     if (value == null) return "0";
-    return value.setScale(0, RoundingMode.HALF_UP).toPlainString();
+    return String.format(java.util.Locale.FRANCE, "%,d", value.setScale(0, RoundingMode.HALF_UP).longValue())
+        .replace('\u00a0', ' ')
+        .replace('\u202f', ' ');
   }
 
   private static String firstNonBlank(String... values) {
