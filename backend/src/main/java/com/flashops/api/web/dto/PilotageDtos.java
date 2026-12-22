@@ -297,6 +297,7 @@ public final class PilotageDtos {
       String expediteur,
       String beneficiaire,
       String statut,
+      String commentaire,
       java.math.BigDecimal montant) {}
 
   public record AgenceTransactionsPage(

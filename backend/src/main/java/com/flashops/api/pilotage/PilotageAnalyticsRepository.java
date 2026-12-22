@@ -586,9 +586,11 @@ public class PilotageAnalyticsRepository {
     }
     var scoped = PilotageSqlScope.buildLignes(jdbc, q);
     // Le front envoie Succès par défaut ; si l’utilisateur vide le filtre statut, on montre tout.
-    // Fiche : agence d’exploitation, plus Cashin Flash App dont la destination porte le nom de l’agence.
+    // Fiche : agence d’exploitation, Cashin reçu par l’agence, Cashout émis par l’agence.
     String scope = scoped.fromAndWhere() + ficheAgencePredicate();
     var args = new ArrayList<>(scoped.args());
+    args.add(agenceId);
+    args.add(agenceId);
     args.add(agenceId);
     args.add(agenceId);
     String party = partyQuery == null ? "" : partyQuery.trim();
@@ -643,6 +645,7 @@ public class PilotageAnalyticsRepository {
                  ''
                ) AS beneficiaire,
                coalesce(s.statut_uniforme, '') AS statut,
+               coalesce(nullif(btrim(f.commentaire), ''), '') AS commentaire,
                """
             + montantExpr
             + " AS montant "
@@ -667,13 +670,39 @@ public class PilotageAnalyticsRepository {
   }
 
   /**
-   * Une opération appartient à la fiche A si elle est exploitée par A, ou si c’est un Cashin Flash
-   * App dont le point de destination correspond au nom de A. Le OR évite le doublon d’operation_id.
+   * Une opération appartient à la fiche A si elle est exploitée par A, si c’est un Cashin Flash App
+   * reçu par A, ou si c’est un Cashout Flash App émis par A. Un TransfertFond déjà présent comme
+   * Cashout jumeau (même source, même instant, même montant) est écarté pour ne pas doubler la ligne.
+   * Le OR évite le doublon d’operation_id.
    */
   private static String ficheAgencePredicate() {
     return """
          AND (
-           f.agence_id = ?
+           (
+             f.agence_id = ?
+             AND NOT (
+               upper(btrim(p.module)) = 'FLASH_APP'
+               AND btrim(p.ecran) = 'TransfertFond'
+               AND nullif(btrim(f.source_id), '') IS NOT NULL
+               AND EXISTS (
+                 SELECT 1
+                 FROM pilotage.fait_operation AS c
+                 INNER JOIN pilotage.dim_produit AS cp ON cp.produit_id = c.produit_id
+                 INNER JOIN pilotage.dim_point AS co ON co.point_id = c.point_origine_id
+                 INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
+                 WHERE c.date_id = f.date_id
+                   AND c.source_id = f.source_id
+                   AND c.date_operation IS NOT DISTINCT FROM f.date_operation
+                   AND c.montant IS NOT DISTINCT FROM f.montant
+                   AND c.operation_id <> f.operation_id
+                   AND upper(btrim(cp.module)) = 'FLASH_APP'
+                   AND btrim(cp.ecran) = 'Cashout'
+                   AND coalesce(c.point_origine_id, 0) <> 0
+                   AND pilotage.normaliser_libelle_point(co.nom)
+                       = pilotage.normaliser_libelle_point(fiche.nom)
+               )
+             )
+           )
            OR (
              upper(btrim(p.module)) = 'FLASH_APP'
              AND btrim(p.ecran) = 'Cashin'
@@ -684,6 +713,19 @@ public class PilotageAnalyticsRepository {
                INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
                WHERE pd.point_id = f.point_destination_id
                  AND pilotage.normaliser_libelle_point(pd.nom)
+                     = pilotage.normaliser_libelle_point(fiche.nom)
+             )
+           )
+           OR (
+             upper(btrim(p.module)) = 'FLASH_APP'
+             AND btrim(p.ecran) = 'Cashout'
+             AND coalesce(f.point_origine_id, 0) <> 0
+             AND EXISTS (
+               SELECT 1
+               FROM pilotage.dim_point AS po
+               INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
+               WHERE po.point_id = f.point_origine_id
+                 AND pilotage.normaliser_libelle_point(po.nom)
                      = pilotage.normaliser_libelle_point(fiche.nom)
              )
            )
@@ -2115,6 +2157,7 @@ public class PilotageAnalyticsRepository {
         expediteur == null ? "" : expediteur,
         beneficiaire == null ? "" : beneficiaire,
         rs.getString("statut"),
+        nullToEmpty(rs.getString("commentaire")),
         rs.getBigDecimal("montant"));
   }
 
@@ -2509,6 +2552,7 @@ public class PilotageAnalyticsRepository {
       String expediteur,
       String beneficiaire,
       String statut,
+      String commentaire,
       BigDecimal montant) {}
 
   public record AgenceTransactions(

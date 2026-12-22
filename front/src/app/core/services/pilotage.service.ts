@@ -781,6 +781,7 @@ function normalizeAgenceTransactions(raw: PilotageAgenceTransactionsPage): Pilot
         expediteur: row.expediteur ?? '',
         beneficiaire: row.beneficiaire ?? '',
         statut: row.statut ?? '',
+        commentaire: row.commentaire ?? '',
         montant: Number(row.montant ?? 0),
       };
     }),

@@ -399,6 +399,7 @@ export interface PilotageAgenceTransaction {
   expediteur: string;
   beneficiaire: string;
   statut: string;
+  commentaire: string;
   montant: number;
 }
 

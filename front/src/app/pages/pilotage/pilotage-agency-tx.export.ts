@@ -29,7 +29,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
   workbook.created = new Date();
   const ws = workbook.addWorksheet('Transactions', { views: [{ showGridLines: false, state: 'frozen', ySplit: 7 }] });
 
-  const colCount = 10;
+  const colCount = 11;
   ws.mergeCells(1, 1, 1, colCount);
   ws.getRow(1).height = 8;
   for (let c = 1; c <= colCount; c++) ws.getRow(1).getCell(c).fill = solid(YELLOW);
@@ -56,6 +56,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     'Opérateur',
     'Expéditeur',
     'Bénéficiaire',
+    'Commentaire',
     'Statut',
     `Valeur (${input.devise})`,
   ];
@@ -80,6 +81,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
       row.operateur || '—',
       row.expediteur || '—',
       row.beneficiaire || '—',
+      row.commentaire || '—',
       row.statut || '—',
       Number(row.montant) || 0,
     ];
@@ -89,7 +91,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
       cell.font = { name: 'Calibri', size: 10, color: { argb: BLACK } };
       cell.border = border();
       if (index % 2 === 1) cell.fill = solid(ZEBRAS);
-      if (i === 9) {
+      if (i === 10) {
         cell.numFmt = '#,##0.00';
         cell.alignment = { horizontal: 'right' };
       }
@@ -107,6 +109,7 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     '',
     '',
     '',
+    '',
     input.montantTotal,
   ].forEach((value, i) => {
     const cell = totalRow.getCell(i + 1);
@@ -114,10 +117,10 @@ export async function downloadPilotageAgencyTxExcel(input: PilotageAgencyTxExcel
     cell.fill = solid(TOTAL_BG);
     cell.font = { name: 'Calibri', bold: true, size: 10, color: { argb: BLACK } };
     cell.border = border();
-    if (i === 9) cell.numFmt = '#,##0.00';
+    if (i === 10) cell.numFmt = '#,##0.00';
   });
 
-  [14, 10, 18, 12, 16, 18, 20, 20, 12, 16].forEach((width, i) => {
+  [14, 10, 18, 12, 16, 18, 20, 20, 28, 12, 16].forEach((width, i) => {
     ws.getColumn(i + 1).width = width;
   });
 

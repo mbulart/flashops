@@ -357,6 +357,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                       <th>Opérateur</th>
                       <th>{{ partyFromLabel() }}</th>
                       <th>{{ partyToLabel() }}</th>
+                      <th>Commentaire</th>
                       <th>ID</th>
                       <th>Statut</th>
                       <th class="num">Valeur</th>
@@ -377,6 +378,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                         <td class="clip" [title]="tx.operateur || '—'">{{ tx.operateur || '—' }}</td>
                         <td class="clip" [title]="tx.expediteur || '—'">{{ tx.expediteur || '—' }}</td>
                         <td class="clip" [title]="tx.beneficiaire || '—'">{{ tx.beneficiaire || '—' }}</td>
+                        <td class="clip" [title]="tx.commentaire || '—'">{{ tx.commentaire || '—' }}</td>
                         <td class="nowrap font-monospace tx-id">{{ tx.operationId }}</td>
                         <td>
                           @if (tx.statut) {
@@ -876,7 +878,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       }
 
       .tx-table {
-        min-width: 42rem;
+        min-width: 52rem;
       }
 
       .tx-pager {

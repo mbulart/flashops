@@ -309,6 +309,7 @@ public class PilotageAnalyticsService {
                           r.expediteur(),
                           r.beneficiaire(),
                           r.statut(),
+                          r.commentaire(),
                           r.montant()))
               .toList();
       return new PilotageDtos.AgenceTransactionsPage(
