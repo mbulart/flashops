@@ -61,11 +61,6 @@ export const routes: Routes = [
         canActivate: [permissionAnyGuard('dashboard.voir', 'agences.lire')],
       },
       {
-        path: 'analyse',
-        loadComponent: () => import('./pages/analyse/analyse.page').then((m) => m.AnalysePageComponent),
-        canActivate: [permissionAnyGuard('dashboard.voir', 'agences.lire', 'transactions.lire')],
-      },
-      {
         path: 'approvisionnement-vas',
         redirectTo: 'approvisionnement-vas/momo',
         pathMatch: 'full',
