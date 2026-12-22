@@ -586,8 +586,10 @@ public class PilotageAnalyticsRepository {
     }
     var scoped = PilotageSqlScope.buildLignes(jdbc, q);
     // Le front envoie Succès par défaut ; si l’utilisateur vide le filtre statut, on montre tout.
-    String scope = scoped.fromAndWhere() + " AND f.agence_id = ?";
+    // Fiche : agence d’exploitation, plus Cashin Flash App dont la destination porte le nom de l’agence.
+    String scope = scoped.fromAndWhere() + ficheAgencePredicate();
     var args = new ArrayList<>(scoped.args());
+    args.add(agenceId);
     args.add(agenceId);
     String party = partyQuery == null ? "" : partyQuery.trim();
     if (!party.isEmpty()) {
@@ -662,6 +664,31 @@ public class PilotageAnalyticsRepository {
     BigDecimal montantTotal =
         stats == null || stats.montantTotal() == null ? BigDecimal.ZERO : stats.montantTotal();
     return new AgenceTransactions(total, safePage, safeSize, moyenne, montantTotal, rows);
+  }
+
+  /**
+   * Une opération appartient à la fiche A si elle est exploitée par A, ou si c’est un Cashin Flash
+   * App dont le point de destination correspond au nom de A. Le OR évite le doublon d’operation_id.
+   */
+  private static String ficheAgencePredicate() {
+    return """
+         AND (
+           f.agence_id = ?
+           OR (
+             upper(btrim(p.module)) = 'FLASH_APP'
+             AND btrim(p.ecran) = 'Cashin'
+             AND coalesce(f.point_destination_id, 0) <> 0
+             AND EXISTS (
+               SELECT 1
+               FROM pilotage.dim_point AS pd
+               INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
+               WHERE pd.point_id = f.point_destination_id
+                 AND pilotage.normaliser_libelle_point(pd.nom)
+                     = pilotage.normaliser_libelle_point(fiche.nom)
+             )
+           )
+         )
+        """;
   }
 
   /**
