@@ -53,6 +53,10 @@ public class AgenceAdminService {
     return repo.listCategories();
   }
 
+  public List<com.flashops.api.web.dto.AgenceAdminDtos.ProduitOption> produits() {
+    return repo.listProduits();
+  }
+
   public List<GroupeSagOption> groupesSag() {
     return repo.listGroupesSag();
   }

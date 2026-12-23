@@ -67,4 +67,7 @@ public final class AgenceAdminDtos {
       @JsonProperty("responsable_zone_id") Integer responsableZoneId) {}
 
   public record GroupeSagOption(int id, String code, String libelle) {}
+
+  public record ProduitOption(
+      int produitId, String module, String produit, String ecran, String partenaire) {}
 }

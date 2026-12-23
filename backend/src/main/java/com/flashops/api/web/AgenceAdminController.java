@@ -44,6 +44,7 @@ public class AgenceAdminController {
       @RequestParam(required = false) String province,
       @RequestParam(required = false) String pays,
       @RequestParam(value = "categorie", required = false) List<String> categories,
+      @RequestParam(value = "produit_id", required = false) List<Integer> produitIds,
       @RequestParam(value = "activity_days", required = false) Integer activityDays,
       @RequestParam(value = "inactive_since_days", required = false) Integer inactiveSinceDays,
       @RequestParam(value = "activity_month", required = false) String activityMonth,
@@ -71,6 +72,7 @@ public class AgenceAdminController {
                 province,
                 pays,
                 categories,
+                produitIds,
                 activityDays,
                 inactiveSinceDays,
                 activityMonth,
@@ -95,6 +97,7 @@ public class AgenceAdminController {
       @RequestParam(required = false) String province,
       @RequestParam(required = false) String pays,
       @RequestParam(value = "categorie", required = false) List<String> categories,
+      @RequestParam(value = "produit_id", required = false) List<Integer> produitIds,
       @RequestParam(value = "activity_days", required = false) Integer activityDays,
       @RequestParam(value = "inactive_since_days", required = false) Integer inactiveSinceDays,
       @RequestParam(value = "activity_month", required = false) String activityMonth,
@@ -120,6 +123,7 @@ public class AgenceAdminController {
                 province,
                 pays,
                 categories,
+                produitIds,
                 activityDays,
                 inactiveSinceDays,
                 activityMonth,
@@ -137,6 +141,12 @@ public class AgenceAdminController {
   public Map<String, List<String>> categories() {
     permissions.require(AuthSupport.currentUserId(), "agences.lire");
     return Map.of("data", agences.categories());
+  }
+
+  @GetMapping("/produits")
+  public Map<String, List<AgenceAdminDtos.ProduitOption>> produits() {
+    permissions.require(AuthSupport.currentUserId(), "agences.lire");
+    return Map.of("data", agences.produits());
   }
 
   @GetMapping("/groupes-sag")
@@ -180,6 +190,7 @@ public class AgenceAdminController {
       String province,
       String pays,
       List<String> categories,
+      List<Integer> produitIds,
       Integer activityDays,
       Integer inactiveSinceDays,
       String activityMonth,
@@ -203,6 +214,7 @@ public class AgenceAdminController {
         province,
         pays,
         categories,
+        produitIds,
         activityDays,
         inactiveSinceDays,
         activityMonth,

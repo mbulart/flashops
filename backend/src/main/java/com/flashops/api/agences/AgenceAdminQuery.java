@@ -13,6 +13,12 @@ public record AgenceAdminQuery(
     String province,
     String pays,
     List<String> categories,
+    /**
+     * Produits : agences ayant au moins une transaction sur l’un des produits.
+     * Si un mois, une fenêtre de jours ou from/to est aussi posé, la transaction
+     * produit doit tomber dans cette fenêtre.
+     */
+    List<Integer> produitIds,
     Integer activityDays,
     /**
      * Âge de la dernière transaction (jours).

@@ -337,6 +337,31 @@ public class AgenceAdminRepository {
         (rs, i) -> rs.getString(1));
   }
 
+  public List<com.flashops.api.web.dto.AgenceAdminDtos.ProduitOption> listProduits() {
+    return jdbc.query(
+        """
+        SELECT produit_id,
+               coalesce(nullif(btrim(module), ''), '') AS module,
+               coalesce(nullif(btrim(produit), ''), '') AS produit,
+               coalesce(nullif(btrim(ecran), ''), '') AS ecran,
+               coalesce(nullif(btrim(partenaire), ''), '') AS partenaire
+        FROM pilotage.dim_produit
+        WHERE produit_id <> 0
+          AND NOT (
+            upper(btrim(coalesce(module, ''))) = 'TELCO'
+            AND btrim(coalesce(produit, '')) IN ('0902828912', '0997822855')
+          )
+        ORDER BY module, produit, ecran, produit_id
+        """,
+        (rs, i) ->
+            new com.flashops.api.web.dto.AgenceAdminDtos.ProduitOption(
+                rs.getInt("produit_id"),
+                rs.getString("module"),
+                rs.getString("produit"),
+                rs.getString("ecran"),
+                rs.getString("partenaire")));
+  }
+
   private void appendFilters(StringBuilder where, List<Object> args, AgenceAdminQuery q) {
     if (notBlank(q.q())) {
       String like = "%" + q.q().trim() + "%";
@@ -430,6 +455,7 @@ public class AgenceAdminRepository {
       where.append(
           " AND (d.latitude IS NULL OR d.longitude IS NULL OR (d.latitude = 0 AND d.longitude = 0)) ");
     }
+    appendProduitFilter(where, args, q);
     if (q.activityDays() != null && q.activityDays() > 0) {
       where.append(" AND last_tx.derniere_tx >= (CURRENT_DATE - ?::int) ");
       args.add(q.activityDays());
@@ -515,6 +541,41 @@ public class AgenceAdminRepository {
       args.add(Date.valueOf(q.from().trim()));
       args.add(Date.valueOf(q.to().trim()));
     }
+  }
+
+  /**
+   * Au moins une transaction sur l’un des produits. Un mois, « Active dans les » ou from/to
+   * restreint cette transaction produit à la même fenêtre.
+   */
+  private void appendProduitFilter(StringBuilder where, List<Object> args, AgenceAdminQuery q) {
+    if (q.produitIds() == null || q.produitIds().isEmpty()) return;
+    List<Integer> produitIds =
+        q.produitIds().stream().filter(id -> id != null && id > 0).distinct().toList();
+    if (produitIds.isEmpty()) return;
+    where.append(
+        """
+         AND d.agence_id IN (
+           SELECT a.agence_id
+           FROM pilotage.agg_operation_agence_jour a
+           WHERE a.produit_id = ANY(?)
+        """);
+    args.add(produitIds.toArray(new Integer[0]));
+    if (q.activityDays() != null && q.activityDays() > 0) {
+      where.append(" AND a.jour >= (CURRENT_DATE - ?::int) ");
+      args.add(q.activityDays());
+    }
+    String activityMonth = normalizeActivityMonth(q.activityMonth());
+    if (activityMonth != null) {
+      where.append(" AND a.jour >= ?::date AND a.jour < (?::date + INTERVAL '1 month') ");
+      args.add(activityMonth + "-01");
+      args.add(activityMonth + "-01");
+    }
+    if (notBlank(q.from()) && notBlank(q.to())) {
+      where.append(" AND a.jour::date BETWEEN ?::date AND ?::date ");
+      args.add(Date.valueOf(q.from().trim()));
+      args.add(Date.valueOf(q.to().trim()));
+    }
+    where.append(" ) ");
   }
 
   /** Agences CFC géolocalisées, actives sur 90 jours — page publique. */

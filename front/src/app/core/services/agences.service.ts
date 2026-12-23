@@ -6,6 +6,7 @@ import {
   AgenceAdminFilters,
   AgenceAdminInput,
   AgenceAdminPage,
+  AgenceProduitOption,
   GroupeSagOption,
 } from '../models/agences.models';
 import { RuntimeConfigService } from './runtime-config.service';
@@ -35,6 +36,12 @@ export class AgencesService {
   categories() {
     return this.http
       .get<{ data: string[] }>(`${this.baseUrl}/categories`)
+      .pipe(map((r) => r.data ?? []));
+  }
+
+  produits() {
+    return this.http
+      .get<{ data: AgenceProduitOption[] }>(`${this.baseUrl}/produits`)
       .pipe(map((r) => r.data ?? []));
   }
 
@@ -74,6 +81,9 @@ export class AgencesService {
     set('pays', filters.pays);
     for (const cat of filters.categories ?? []) {
       if (cat?.trim()) params = params.append('categorie', cat.trim());
+    }
+    for (const id of filters.produit_ids ?? []) {
+      if (id != null && id > 0) params = params.append('produit_id', String(id));
     }
     set('activity_days', filters.activity_days);
     set('inactive_since_days', filters.inactive_since_days);

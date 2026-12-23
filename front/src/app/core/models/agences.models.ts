@@ -66,6 +66,14 @@ export interface GroupeSagOption {
   libelle: string;
 }
 
+export interface AgenceProduitOption {
+  produitId: number;
+  module: string;
+  produit: string;
+  ecran: string;
+  partenaire?: string;
+}
+
 export interface AgenceAdminFilters {
   q?: string;
   identifiant?: string;
@@ -76,6 +84,8 @@ export interface AgenceAdminFilters {
   province?: string;
   pays?: string;
   categories?: string[];
+  /** Produits : agences ayant transacté au moins une fois sur l’un d’eux. */
+  produit_ids?: number[];
   activity_days?: number | null;
   /**
    * Dernière transaction dans l'année en cours, entre N et N+10 jours.

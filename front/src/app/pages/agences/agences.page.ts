@@ -7,6 +7,7 @@ import {
   AgenceAdmin,
   AgenceAdminFilters,
   AgenceAdminInput,
+  AgenceProduitOption,
   DEFAULT_AGENCE_CATEGORIES,
   GroupeSagOption,
 } from '../../core/models/agences.models';
@@ -35,7 +36,11 @@ import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.com
 import { exportExcel, periodPresetRange } from '../../shared/utils/format.utils';
 import { TableActionsMenuComponent } from '../parametrages/components/table-actions-menu.component';
 import { PilotageAgencyModalComponent } from '../pilotage/components/pilotage-agency-modal.component';
-import { pilotageCategoryOptionId } from '../pilotage/pilotage-filtres.config';
+import {
+  pilotageCategoryOptionId,
+  pilotageIsProduitIgnore,
+  pilotageProduitLabel,
+} from '../pilotage/pilotage-filtres.config';
 import { downloadPilotageAgencesPeriodiqueExcel } from '../pilotage/pilotage-agences-periodique.export';
 import { downloadPilotageAgencesProduitsPeriodiqueExcel } from '../pilotage/pilotage-agences-produits-periodique.export';
 import { buildPilotageReportIdentity } from '../pilotage/pilotage-report-identity';
@@ -218,6 +223,18 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
               [selectedIds]="draftCategorieIds"
               (selectedIdsChange)="draftCategorieIds = $event"
               placeholder="Toutes les catégories"
+            />
+          </div>
+          <div class="filter-field filter-field--produit">
+            <label
+              class="form-label"
+              title="Agences ayant au moins une transaction sur le produit. Si un mois ou « Active dans les » est aussi choisi, la transaction doit tomber dans cette fenêtre."
+            >Produits</label>
+            <app-multi-select
+              [options]="produitOptions()"
+              [selectedIds]="draftProduitIds"
+              (selectedIdsChange)="draftProduitIds = $event"
+              placeholder="Tous les produits"
             />
           </div>
           <div class="filter-field filter-field--actions">
@@ -491,6 +508,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .agences-filter-row .filter-field--category,
+      .agences-filter-row .filter-field--produit,
       .agences-filter-row .filter-field--actions {
         grid-column: 1 / -1;
       }
@@ -743,6 +761,7 @@ export class AgencesPageComponent implements OnInit {
   draftVille = '';
   draftCommune = '';
   draftCategorieIds: number[] = [];
+  draftProduitIds: number[] = [];
 
   readonly statutActiviteBadgeColors = {
     Nouveau: { bg: 'FFDBEAFE', fg: 'FF1D4ED8' },
@@ -763,6 +782,7 @@ export class AgencesPageComponent implements OnInit {
   readonly regions = signal<PilotageReseauRef[]>([]);
   readonly zones = signal<PilotageReseauRef[]>([]);
   readonly categories = signal<string[]>([]);
+  readonly produits = signal<AgenceProduitOption[]>([]);
   readonly responsables = signal<ResponsableZoneRef[]>([]);
   readonly groupesSag = signal<GroupeSagOption[]>([]);
 
@@ -811,6 +831,10 @@ export class AgencesPageComponent implements OnInit {
         this.restoreFilters();
       },
     });
+    this.agencesApi.produits().subscribe({
+      next: (rows) => this.produits.set(rows ?? []),
+      error: () => this.produits.set([]),
+    });
     this.zonesApi.listResponsables().subscribe({
       next: (rows) => this.responsables.set((rows ?? []).filter((r) => r.actif !== false)),
       error: () => this.responsables.set([]),
@@ -841,6 +865,16 @@ export class AgencesPageComponent implements OnInit {
 
   categoryOptions(): MultiSelectOption[] {
     return this.categories().map((c) => ({ id: pilotageCategoryOptionId(c), label: c }));
+  }
+
+  produitOptions(): MultiSelectOption[] {
+    return this.produits()
+      .filter((p) => !pilotageIsProduitIgnore(p.module, p.produit))
+      .map((p) => ({
+        id: p.produitId,
+        label: pilotageProduitLabel(p.module, p.produit, p.ecran, p.partenaire) || `Produit ${p.produitId}`,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   }
 
   onFilterRegionsChange(ids: number[]): void {
@@ -885,6 +919,7 @@ export class AgencesPageComponent implements OnInit {
     this.draftZoneId = null;
     this.draftVille = '';
     this.draftCommune = '';
+    this.draftProduitIds = [];
     this.applyDefaultCategories();
     this.loadZones([]);
     this.applyFilters();
@@ -1274,6 +1309,12 @@ export class AgencesPageComponent implements OnInit {
     if (this.applied.categories?.length) {
       chips.push(`Catégorie : ${this.applied.categories.join(', ')}`);
     }
+    if (this.applied.produit_ids?.length) {
+      const labels = this.produitOptions()
+        .filter((p) => this.applied.produit_ids!.includes(p.id))
+        .map((p) => p.label);
+      chips.push(`Produit : ${(labels.length ? labels : this.applied.produit_ids.map(String)).join(', ')}`);
+    }
     return chips;
   }
 
@@ -1297,6 +1338,7 @@ export class AgencesPageComponent implements OnInit {
       ville: this.draftVille.trim() || undefined,
       commune: this.draftCommune.trim() || undefined,
       categories: categories.length ? categories : undefined,
+      produit_ids: this.draftProduitIds.length ? [...this.draftProduitIds] : undefined,
       activity_days: this.draftActivityDays,
       inactive_since_days: this.resolveInactiveSinceDays(),
       activity_month: this.normalizeActivityMonth(this.draftActivityMonth),
@@ -1350,6 +1392,7 @@ export class AgencesPageComponent implements OnInit {
     this.draftActivityMonth = this.normalizeActivityMonth(q.get('activity_month')) ?? '';
     this.draftPremiereTxYear = this.positiveInt(q.get('premiere_tx_year'));
     this.draftSansCoords = q.get('sans_coords') === '1';
+    this.draftProduitIds = this.numberList(q.get('produit_ids'));
     const statuts = this.pipeList(q.get('statut_activite'));
     this.draftStatutIds = STATUT_OPTIONS.filter((option) => statuts.includes(option.label)).map(
       (option) => option.id
@@ -1374,6 +1417,7 @@ export class AgencesPageComponent implements OnInit {
       'ville',
       'commune',
       'categories',
+      'produit_ids',
       'activity_days',
       'inactive_since_days',
       'activity_month',
@@ -1393,6 +1437,7 @@ export class AgencesPageComponent implements OnInit {
       'zone_id',
       'ville',
       'commune',
+      'produit_ids',
       'activity_days',
       'inactive_since_days',
       'activity_month',
@@ -1415,6 +1460,7 @@ export class AgencesPageComponent implements OnInit {
         ville: filters.ville || null,
         commune: filters.commune || null,
         categories: filters.categories?.length ? filters.categories.join('|') : null,
+        produit_ids: filters.produit_ids?.length ? filters.produit_ids.join(',') : null,
         activity_days: filters.activity_days ? String(filters.activity_days) : null,
         inactive_since_days: filters.inactive_since_days
           ? String(filters.inactive_since_days)
