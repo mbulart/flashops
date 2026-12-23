@@ -587,12 +587,21 @@ public class PilotageAnalyticsRepository {
     var scoped = PilotageSqlScope.buildLignes(jdbc, q);
     // Le front envoie Succès par défaut ; si l’utilisateur vide le filtre statut, on montre tout.
     // Fiche : agence d’exploitation, Cashin reçu par l’agence, Cashout émis par l’agence.
-    String scope = scoped.fromAndWhere() + ficheAgencePredicate();
-    var args = new ArrayList<>(scoped.args());
-    args.add(agenceId);
-    args.add(agenceId);
-    args.add(agenceId);
-    args.add(agenceId);
+    // Les points et produits sont résolus une fois, puis lus par identifiant pour garder les index.
+    var fiche = loadFicheAgenceLookup(agenceId);
+    var cteArgs = new ArrayList<>();
+    String cte = ficheOpsCte(q, agenceId, fiche, cteArgs);
+    String scope =
+        scoped
+                .fromAndWhere()
+                .replaceFirst(
+                    " FROM pilotage.fait_operation AS f",
+                    " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f"
+                        + " ON f.operation_id = fiche_ops.operation_id")
+            + ficheTwinPredicate(fiche);
+    var args = new ArrayList<>(cteArgs);
+    args.addAll(scoped.args());
+    addFicheTwinArgs(args, agenceId, fiche);
     String party = partyQuery == null ? "" : partyQuery.trim();
     if (!party.isEmpty()) {
       scope +=
@@ -607,7 +616,8 @@ public class PilotageAnalyticsRepository {
     String montantExpr = PilotageMoneySql.value("f", "montant", q);
     var stats =
         jdbc.queryForObject(
-            "SELECT count(*)::bigint AS total,"
+            cte
+                + "SELECT count(*)::bigint AS total,"
                 + " coalesce(avg("
                 + montantExpr
                 + "), 0) AS moyenne,"
@@ -620,7 +630,8 @@ public class PilotageAnalyticsRepository {
                     rs.getLong("total"), rs.getBigDecimal("moyenne"), rs.getBigDecimal("montant_total")),
             args.toArray());
     var sql =
-        """
+        cte
+            + """
         SELECT f.operation_id,
                d.jour::text AS jour,
                coalesce(
@@ -650,8 +661,8 @@ public class PilotageAnalyticsRepository {
             + montantExpr
             + " AS montant "
             + scope.replace(
-                " FROM pilotage.fait_operation AS f",
-                " FROM pilotage.fait_operation AS f"
+                " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f",
+                " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f"
                     + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id"
                     + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id")
             + """
@@ -670,68 +681,156 @@ public class PilotageAnalyticsRepository {
   }
 
   /**
-   * Une opération appartient à la fiche A si elle est exploitée par A, si c’est un Cashin Flash App
-   * reçu par A, ou si c’est un Cashout Flash App émis par A. Un TransfertFond déjà présent comme
-   * Cashout jumeau (même source, même instant, même montant) est écarté pour ne pas doubler la ligne.
-   * Le OR évite le doublon d’operation_id.
+   * Points dont le nom normalisé est celui de l’agence, plus les produits Flash App Cashin / Cashout
+   * / TransfertFond. Résolu une fois par fiche, puis réutilisé par identifiant.
    */
-  private static String ficheAgencePredicate() {
+  private FicheAgenceLookup loadFicheAgenceLookup(int agenceId) {
+    var pointIds =
+        jdbc.query(
+            """
+            SELECT pt.point_id
+            FROM pilotage.dim_agence AS a
+            INNER JOIN pilotage.dim_point AS pt
+              ON pt.point_id <> 0
+             AND pilotage.normaliser_libelle_point(pt.nom)
+                 = pilotage.normaliser_libelle_point(a.nom)
+            WHERE a.agence_id = ?
+            """,
+            (rs, rowNum) -> rs.getInt("point_id"),
+            agenceId);
+    return new FicheAgenceLookup(
+        pointIds,
+        flashAppProduitIds("Cashin"),
+        flashAppProduitIds("Cashout"),
+        flashAppProduitIds("TransfertFond"));
+  }
+
+  private List<Integer> flashAppProduitIds(String ecran) {
+    return jdbc.query(
+        """
+        SELECT produit_id
+        FROM pilotage.dim_produit
+        WHERE produit_id <> 0
+          AND upper(btrim(module)) = 'FLASH_APP'
+          AND btrim(ecran) = ?
+        """,
+        (rs, rowNum) -> rs.getInt("produit_id"),
+        ecran);
+  }
+
+  /**
+   * Identifiants d’opérations de la fiche : exploitation, Cashin reçus, Cashout émis. UNION dédoublonne
+   * les Cashin déjà rattachés à l’agence.
+   */
+  private static String ficheOpsCte(
+      PilotageBundleQuery q, int agenceId, FicheAgenceLookup fiche, List<Object> args) {
+    var sql = new StringBuilder();
+    sql.append(
+        """
+        WITH fiche_ops AS (
+          SELECT f.operation_id
+          FROM pilotage.fait_operation AS f
+          WHERE f.agence_id = ?
+            AND f.date_id IN (
+              SELECT dd.date_id
+              FROM pilotage.dim_date AS dd
+              WHERE dd.jour >= ?::date AND dd.jour <= ?::date
+            )
+        """);
+    args.add(agenceId);
+    args.add(q.from());
+    args.add(q.to());
+    if (!fiche.pointIds().isEmpty() && !fiche.cashinIds().isEmpty()) {
+      sql.append(
+          """
+          UNION
+          SELECT f.operation_id
+          FROM pilotage.fait_operation AS f
+          WHERE f.produit_id = ANY(?)
+            AND f.point_destination_id = ANY(?)
+            AND coalesce(f.point_destination_id, 0) <> 0
+            AND f.date_id IN (
+              SELECT dd.date_id
+              FROM pilotage.dim_date AS dd
+              WHERE dd.jour >= ?::date AND dd.jour <= ?::date
+            )
+          """);
+      args.add(fiche.cashinIds().toArray(new Integer[0]));
+      args.add(fiche.pointIds().toArray(new Integer[0]));
+      args.add(q.from());
+      args.add(q.to());
+    }
+    if (!fiche.pointIds().isEmpty() && !fiche.cashoutIds().isEmpty()) {
+      sql.append(
+          """
+          UNION
+          SELECT f.operation_id
+          FROM pilotage.fait_operation AS f
+          WHERE f.produit_id = ANY(?)
+            AND f.point_origine_id = ANY(?)
+            AND coalesce(f.point_origine_id, 0) <> 0
+            AND f.date_id IN (
+              SELECT dd.date_id
+              FROM pilotage.dim_date AS dd
+              WHERE dd.jour >= ?::date AND dd.jour <= ?::date
+            )
+          """);
+      args.add(fiche.cashoutIds().toArray(new Integer[0]));
+      args.add(fiche.pointIds().toArray(new Integer[0]));
+      args.add(q.from());
+      args.add(q.to());
+    }
+    sql.append(") ");
+    return sql.toString();
+  }
+
+  /**
+   * Un TransfertFond déjà présent comme Cashout jumeau (même source, même instant, même montant) est
+   * écarté pour ne pas doubler la ligne.
+   */
+  private static String ficheTwinPredicate(FicheAgenceLookup fiche) {
+    if (fiche.pointIds().isEmpty()
+        || fiche.cashoutIds().isEmpty()
+        || fiche.transfertFondIds().isEmpty()) {
+      return "";
+    }
     return """
-         AND (
-           (
-             f.agence_id = ?
-             AND NOT (
-               upper(btrim(p.module)) = 'FLASH_APP'
-               AND btrim(p.ecran) = 'TransfertFond'
-               AND nullif(btrim(f.source_id), '') IS NOT NULL
-               AND EXISTS (
-                 SELECT 1
-                 FROM pilotage.fait_operation AS c
-                 INNER JOIN pilotage.dim_produit AS cp ON cp.produit_id = c.produit_id
-                 INNER JOIN pilotage.dim_point AS co ON co.point_id = c.point_origine_id
-                 INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
-                 WHERE c.date_id = f.date_id
-                   AND c.source_id = f.source_id
-                   AND c.date_operation IS NOT DISTINCT FROM f.date_operation
-                   AND c.montant IS NOT DISTINCT FROM f.montant
-                   AND c.operation_id <> f.operation_id
-                   AND upper(btrim(cp.module)) = 'FLASH_APP'
-                   AND btrim(cp.ecran) = 'Cashout'
-                   AND coalesce(c.point_origine_id, 0) <> 0
-                   AND pilotage.normaliser_libelle_point(co.nom)
-                       = pilotage.normaliser_libelle_point(fiche.nom)
-               )
-             )
-           )
-           OR (
-             upper(btrim(p.module)) = 'FLASH_APP'
-             AND btrim(p.ecran) = 'Cashin'
-             AND coalesce(f.point_destination_id, 0) <> 0
-             AND EXISTS (
-               SELECT 1
-               FROM pilotage.dim_point AS pd
-               INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
-               WHERE pd.point_id = f.point_destination_id
-                 AND pilotage.normaliser_libelle_point(pd.nom)
-                     = pilotage.normaliser_libelle_point(fiche.nom)
-             )
-           )
-           OR (
-             upper(btrim(p.module)) = 'FLASH_APP'
-             AND btrim(p.ecran) = 'Cashout'
-             AND coalesce(f.point_origine_id, 0) <> 0
-             AND EXISTS (
-               SELECT 1
-               FROM pilotage.dim_point AS po
-               INNER JOIN pilotage.dim_agence AS fiche ON fiche.agence_id = ?
-               WHERE po.point_id = f.point_origine_id
-                 AND pilotage.normaliser_libelle_point(po.nom)
-                     = pilotage.normaliser_libelle_point(fiche.nom)
-             )
+         AND NOT (
+           f.agence_id = ?
+           AND f.produit_id = ANY(?)
+           AND nullif(btrim(f.source_id), '') IS NOT NULL
+           AND EXISTS (
+             SELECT 1
+             FROM pilotage.fait_operation AS c
+             WHERE c.date_id = f.date_id
+               AND c.produit_id = ANY(?)
+               AND c.source_id = f.source_id
+               AND c.date_operation IS NOT DISTINCT FROM f.date_operation
+               AND c.montant IS NOT DISTINCT FROM f.montant
+               AND c.operation_id <> f.operation_id
+               AND c.point_origine_id = ANY(?)
            )
          )
         """;
   }
+
+  private static void addFicheTwinArgs(List<Object> args, int agenceId, FicheAgenceLookup fiche) {
+    if (fiche.pointIds().isEmpty()
+        || fiche.cashoutIds().isEmpty()
+        || fiche.transfertFondIds().isEmpty()) {
+      return;
+    }
+    args.add(agenceId);
+    args.add(fiche.transfertFondIds().toArray(new Integer[0]));
+    args.add(fiche.cashoutIds().toArray(new Integer[0]));
+    args.add(fiche.pointIds().toArray(new Integer[0]));
+  }
+
+  private record FicheAgenceLookup(
+      List<Integer> pointIds,
+      List<Integer> cashinIds,
+      List<Integer> cashoutIds,
+      List<Integer> transfertFondIds) {}
 
   /**
    * Liste paginée globale des transactions du périmètre (DESC par défaut : plus récent → plus
