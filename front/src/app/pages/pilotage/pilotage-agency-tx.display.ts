@@ -65,8 +65,10 @@ export function pilotageWalletFlow(
   if (ecran === 'Retraits') return 'out';
 
   if (ecran === 'MobileMoney') {
-    if (type.includes('RETRAIT') || type.includes('CASHOUT') || type.includes('WITHDRAW')) return 'out';
-    if (type.includes('DEPOT') || type.includes('CASHIN') || type.includes('DEPOSIT')) return 'in';
+    // Dépôt : le wallet Flash envoie vers le numéro, comme un transfert de fonds sortant.
+    // Retrait : le numéro renvoie vers le wallet Flash.
+    if (type.includes('RETRAIT') || type.includes('CASHOUT') || type.includes('WITHDRAW')) return 'in';
+    if (type.includes('DEPOT') || type.includes('CASHIN') || type.includes('DEPOSIT')) return 'out';
     return null;
   }
 
