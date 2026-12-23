@@ -21,6 +21,7 @@ import { GeoPoint } from '../../../core/models/api.models';
 import {
   PilotageAgenceFiche,
   PilotageAgenceRank,
+  PilotageAgenceTransaction,
   PilotageAgenceTransactionsPage,
   PilotageCriteria,
   PilotageDomaine,
@@ -39,6 +40,13 @@ import { StatusBadgeComponent } from '../../../shared/components/status-badge/st
 import { formatNumberFr, formatValeurFr } from '../../../shared/utils/format.utils';
 import { downloadPilotageAgencyTxExcel } from '../pilotage-agency-tx.export';
 import {
+  pilotagePartiesTitle,
+  pilotageProduitBadge,
+  pilotageProduitMeta,
+  pilotageWalletFlow,
+  pilotageWalletFlowLabel,
+} from '../pilotage-agency-tx.display';
+import {
   PILOTAGE_STATUT_OPTIONS,
   PilotageEcranOption,
   PilotageProduitChoice,
@@ -46,7 +54,6 @@ import {
   buildPilotageProduitChoices,
   pilotageCompactKey,
   pilotageDomaineOptionId,
-  pilotageEcranLabel,
   pilotageEcransForDomain,
   pilotageIsMobileMoneyProduit,
   pilotagePartenaireLabel,
@@ -340,7 +347,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
             }
 
             @if (txLoading() && !txPage()) {
-              <app-skeleton type="table" [rows]="5" [cols]="8" />
+              <app-skeleton type="table" [rows]="5" [cols]="7" />
             } @else if (txError()) {
               <p class="tx-empty">Transactions indisponibles.</p>
             } @else if (!txPage()?.lignes?.length) {
@@ -352,15 +359,12 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                     <tr>
                       <th>Date</th>
                       <th>Produit</th>
-                      <th>Sens</th>
-                      <th>Type</th>
                       <th>Opérateur</th>
-                      <th>{{ partyFromLabel() }}</th>
-                      <th>{{ partyToLabel() }}</th>
+                      <th>{{ partiesHeader() }}</th>
                       <th>Commentaire</th>
                       <th>ID</th>
                       <th>Statut</th>
-                      <th class="num">Valeur</th>
+                      <th class="num tx-amount-col">Montant</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -372,13 +376,25 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                             <span class="tx-time">{{ tx.heure }}</span>
                           }
                         </td>
-                        <td class="clip" [title]="tx.produit || '—'">{{ tx.produit || '—' }}</td>
-                        <td class="clip" [title]="ecranLabel(tx.ecran)">{{ ecranLabel(tx.ecran) }}</td>
-                        <td class="clip" [title]="tx.type_operation || '—'">{{ tx.type_operation || '—' }}</td>
+                        <td>
+                          <div class="tx-produit">
+                            <span
+                              class="tx-badge"
+                              [attr.data-produit]="produitBadge(tx).key"
+                              [title]="tx.produit || '—'"
+                            >{{ produitBadge(tx).label }}</span>
+                            <span class="tx-produit__meta" [title]="produitMeta(tx)">{{ produitMeta(tx) }}</span>
+                          </div>
+                        </td>
                         <td class="clip" [title]="tx.operateur || '—'">{{ tx.operateur || '—' }}</td>
-                        <td class="clip" [title]="tx.expediteur || '—'">{{ tx.expediteur || '—' }}</td>
-                        <td class="clip" [title]="tx.beneficiaire || '—'">{{ tx.beneficiaire || '—' }}</td>
-                        <td class="clip" [title]="tx.commentaire || '—'">{{ tx.commentaire || '—' }}</td>
+                        <td class="tx-parties" [title]="partiesTitle(tx)">
+                          <span class="tx-parties__from">{{ tx.expediteur || '—' }}</span>
+                          <span class="tx-parties__to">
+                            <span class="tx-parties__arrow" aria-hidden="true">→</span>
+                            {{ tx.beneficiaire || '—' }}
+                          </span>
+                        </td>
+                        <td class="clip tx-comment" [title]="tx.commentaire || '—'">{{ tx.commentaire || '—' }}</td>
                         <td class="nowrap font-monospace tx-id">{{ tx.operationId }}</td>
                         <td>
                           @if (tx.statut) {
@@ -387,11 +403,18 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                             —
                           }
                         </td>
-                        <td class="num nowrap">
-                          {{ formatValeurFr(tx.montant, appliedDevise) }}
-                          @if (isAlert(tx.montant)) {
-                            <span class="tx-flag">{{ alertRatio }}×</span>
-                          }
+                        <td class="num nowrap tx-amount-col">
+                          <span class="tx-amount" [class.tx-amount--in]="walletFlow(tx) === 'in'" [class.tx-amount--out]="walletFlow(tx) === 'out'">
+                            @if (walletFlow(tx) === 'in') {
+                              <i class="bi bi-arrow-down-left tx-flow tx-flow--in" [attr.title]="walletFlowLabel(tx)" [attr.aria-label]="walletFlowLabel(tx)"></i>
+                            } @else if (walletFlow(tx) === 'out') {
+                              <i class="bi bi-arrow-up-right tx-flow tx-flow--out" [attr.title]="walletFlowLabel(tx)" [attr.aria-label]="walletFlowLabel(tx)"></i>
+                            }
+                            <strong class="tx-amount__value">{{ formatValeurFr(tx.montant, appliedDevise) }}</strong>
+                            @if (isAlert(tx.montant)) {
+                              <span class="tx-flag">{{ alertRatio }}×</span>
+                            }
+                          </span>
                         </td>
                       </tr>
                     }
@@ -878,7 +901,7 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       }
 
       .tx-table {
-        min-width: 52rem;
+        min-width: 44rem;
       }
 
       .tx-pager {
@@ -1159,8 +1182,24 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     return this.agencyStats() ?? this.agency;
   }
 
-  ecranLabel(ecran: string | null | undefined): string {
-    return pilotageEcranLabel(ecran || '') || '—';
+  produitBadge(tx: PilotageAgenceTransaction) {
+    return pilotageProduitBadge(tx.produit);
+  }
+
+  produitMeta(tx: PilotageAgenceTransaction): string {
+    return pilotageProduitMeta(tx);
+  }
+
+  partiesTitle(tx: PilotageAgenceTransaction): string {
+    return pilotagePartiesTitle(tx);
+  }
+
+  walletFlow(tx: PilotageAgenceTransaction) {
+    return pilotageWalletFlow(tx, [this.title(), this.commercialName(), this.fiche()?.nom || '', this.agency.nom || '']);
+  }
+
+  walletFlowLabel(tx: PilotageAgenceTransaction): string {
+    return pilotageWalletFlowLabel(this.walletFlow(tx));
   }
 
   isSagWu(): boolean {
@@ -1204,6 +1243,10 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
     if (this.appliedEcran === 'envois') return 'Destinataire';
     if (this.appliedEcran === 'retraits') return 'Récepteur';
     return 'Bénéficiaire';
+  }
+
+  partiesHeader(): string {
+    return `${this.partyFromLabel()} → ${this.partyToLabel()}`;
   }
 
   /** Volume / montant d’en-tête : KPI filtrés si chargés, sinon ligne top-agences. */

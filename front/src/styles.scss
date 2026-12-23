@@ -3282,3 +3282,48 @@ fieldset:disabled .btn-primary {
     max-height: min(11rem, 55%);
   }
 }
+
+/* Fiche agence : badges produits, parties concaténées, montant et sens wallet. */
+.tx-produit { display: flex; flex-direction: column; align-items: flex-start; gap: 0.18rem; min-width: 6.4rem; }
+.tx-badge {
+  display: inline-flex; align-items: center; max-width: 9.5rem; padding: 0.12rem 0.48rem;
+  border-radius: 999px; border: 1px solid transparent; font-size: 0.6875rem; font-weight: 750;
+  letter-spacing: 0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tx-produit__meta {
+  max-width: 10.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-muted, #6b7280); font-size: 0.72rem; line-height: 1.2;
+}
+.tx-parties { min-width: 11rem; max-width: 16rem; }
+.tx-parties__from, .tx-parties__to { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-parties__to { margin-top: 0.08rem; color: var(--text-muted, #6b7280); font-size: 0.75rem; }
+.tx-parties__arrow { margin-right: 0.2rem; color: var(--flash-gray-600, #6b7280); }
+.tx-comment { max-width: 7.5rem; }
+.tx-amount-col {
+  position: sticky; right: 0; z-index: 1; min-width: 8.8rem;
+  background: var(--card-bg, #fff); box-shadow: -8px 0 10px -10px rgba(17, 17, 17, 0.28);
+}
+.tx-table th.tx-amount-col { z-index: 2; }
+.tx-amount { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.28rem; }
+.tx-amount__value { font-weight: 750; font-variant-numeric: tabular-nums; color: var(--text-primary, #111); }
+.tx-flow { font-size: 0.95rem; line-height: 1; }
+.tx-flow--in { color: #15803d; }
+.tx-flow--out { color: #b91c1c; }
+.tx-alert .tx-amount-col { background: #fbf3e6; }
+.tx-badge[data-produit='WU'] { background: #fff4b8; color: #5c4a00; border-color: #e6c000; }
+.tx-badge[data-produit='RIA'] { background: #ffe4cc; color: #9a3412; border-color: #fdba74; }
+.tx-badge[data-produit='MONEYGRAM'] { background: #f4d6d8; color: #7a1f2b; border-color: #e3a8ae; }
+.tx-badge[data-produit='FLASH_APP'] { background: var(--flash-yellow); color: var(--flash-black); border-color: var(--flash-yellow-hover); }
+.tx-badge[data-produit='FLASH_TRANSFER'] { background: #fff3cd; color: #664d03; border-color: #ffe08a; }
+.tx-badge[data-produit='FLASHPAYMENT'] { background: #ece7d8; color: #3f3a2e; border-color: #cfc6ae; }
+.tx-badge[data-produit='MUKURU'] { background: #efe4f6; color: #5b2c6f; border-color: #d2b4de; }
+.tx-badge[data-produit='MPESA'] { background: #d9f2e4; color: #0f5132; border-color: #9fd4b5; }
+.tx-badge[data-produit='ORANGE'] { background: #ffe0c2; color: #9a3412; border-color: #ffb366; }
+.tx-badge[data-produit='AIRTEL'] { background: #f8d4d8; color: #9b1c1c; border-color: #e8a0a8; }
+.tx-badge[data-produit='AFRICELL'] { background: #d6eaf8; color: #1a5276; border-color: #a9cce3; }
+.tx-badge[data-produit='CANAL'] { background: #d9e6f2; color: #0b3a5b; border-color: #a8c4dc; }
+.tx-badge[data-produit='EASYTV'] { background: #f3e5f5; color: #6a1b9a; border-color: #e1bee7; }
+.tx-badge[data-produit='STARTIMES'] { background: #e6e1f6; color: #3d2e7c; border-color: #c4b8e8; }
+.tx-badge[data-produit='BLUESAT'] { background: #d9f0f4; color: #0e5a66; border-color: #a8d8e0; }
+.tx-badge[data-produit='TELCO'],
+.tx-badge[data-produit='OTHER'] { background: var(--flash-gray-100); color: var(--flash-gray-800); border-color: var(--flash-gray-200); }
