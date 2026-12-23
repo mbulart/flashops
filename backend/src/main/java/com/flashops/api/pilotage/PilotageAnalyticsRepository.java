@@ -15,6 +15,39 @@ public class PilotageAnalyticsRepository {
 
   private static final Logger log = LoggerFactory.getLogger(PilotageAnalyticsRepository.class);
 
+  /** Flash App n’exporte pas de noms de personnes : origine / destination portent les deux bouts. */
+  private static final String POINT_JOINS =
+      """
+       LEFT JOIN pilotage.dim_point AS pto ON pto.point_id = f.point_origine_id
+       LEFT JOIN pilotage.dim_point AS ptd ON ptd.point_id = f.point_destination_id
+      """;
+
+  private static final String EXPEDITEUR_SQL =
+      """
+      coalesce(
+        nullif(btrim(f.expediteur), ''),
+        nullif(btrim(f.telephone_expediteur), ''),
+        CASE
+          WHEN p.module = 'FLASH_APP' AND p.ecran IN ('Cashin', 'Cashout', 'TransfertFond')
+            THEN nullif(btrim(pto.nom), '')
+        END,
+        ''
+      )
+      """;
+
+  private static final String BENEFICIAIRE_SQL =
+      """
+      coalesce(
+        nullif(btrim(f.beneficiaire), ''),
+        nullif(btrim(f.telephone), ''),
+        CASE
+          WHEN p.module = 'FLASH_APP' AND p.ecran IN ('Cashin', 'Cashout', 'TransfertFond')
+            THEN nullif(btrim(ptd.nom), '')
+        END,
+        ''
+      )
+      """;
+
   private final JdbcTemplate jdbc;
 
   public PilotageAnalyticsRepository(JdbcTemplate jdbc) {
@@ -505,8 +538,12 @@ public class PilotageAnalyticsRepository {
           SELECT coalesce(nullif(btrim(ag.nom), ''), coalesce(nullif(btrim(ag.code_agence), ''), '')) AS agence,
                  coalesce(nullif(btrim(ag.code_agence), ''), '') AS code_agence,
                  coalesce(nullif(btrim(ag.pos_id), ''), '') AS pos_id,
-                 coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
-                 coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
+                 """
+              + EXPEDITEUR_SQL
+              + " AS expediteur, "
+              + BENEFICIAIRE_SQL
+              + """
+                  AS beneficiaire,
                  coalesce(nullif(btrim(f.telephone), ''), '') AS telephone,
                  coalesce(nullif(btrim(f.telephone_expediteur), ''), '') AS telephone_expediteur,
                  coalesce(nullif(btrim(f.reference), ''), nullif(btrim(f.source_id), ''), '') AS numero,
@@ -514,7 +551,11 @@ public class PilotageAnalyticsRepository {
                  f.montant,
                  coalesce(s.statut_uniforme, '') AS statut
           """
-              + scoped.fromAndWhere()
+              + scoped
+                  .fromAndWhere()
+                  .replace(
+                      " FROM pilotage.fait_operation AS f",
+                      " FROM pilotage.fait_operation AS f" + POINT_JOINS)
               + """
                AND f.agence_id <> 0
                ORDER BY ag.nom, ag.code_agence, d.jour, f.operation_id
@@ -606,13 +647,21 @@ public class PilotageAnalyticsRepository {
     if (!party.isEmpty()) {
       scope +=
           " AND (f.expediteur ILIKE ? OR f.beneficiaire ILIKE ? OR f.telephone ILIKE ?"
-              + " OR f.telephone_expediteur ILIKE ?)";
+              + " OR f.telephone_expediteur ILIKE ? OR pto.nom ILIKE ? OR ptd.nom ILIKE ?)";
       String like = "%" + party.replace("%", "").replace("_", "") + "%";
       args.add(like);
       args.add(like);
       args.add(like);
       args.add(like);
+      args.add(like);
+      args.add(like);
     }
+    String statsScope =
+        party.isEmpty()
+            ? scope
+            : scope.replaceFirst(
+                " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f",
+                " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f" + POINT_JOINS);
     String montantExpr = PilotageMoneySql.value("f", "montant", q);
     var stats =
         jdbc.queryForObject(
@@ -624,7 +673,7 @@ public class PilotageAnalyticsRepository {
                 + " coalesce(sum("
                 + montantExpr
                 + "), 0) AS montant_total "
-                + scope,
+                + statsScope,
             (rs, rowNum) ->
                 new AgenceTxStats(
                     rs.getLong("total"), rs.getBigDecimal("moyenne"), rs.getBigDecimal("montant_total")),
@@ -645,16 +694,12 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
-               coalesce(
-                 nullif(btrim(f.expediteur), ''),
-                 nullif(btrim(f.telephone_expediteur), ''),
-                 ''
-               ) AS expediteur,
-               coalesce(
-                 nullif(btrim(f.beneficiaire), ''),
-                 nullif(btrim(f.telephone), ''),
-                 ''
-               ) AS beneficiaire,
+               """
+            + EXPEDITEUR_SQL
+            + " AS expediteur, "
+            + BENEFICIAIRE_SQL
+            + """
+               AS beneficiaire,
                coalesce(s.statut_uniforme, '') AS statut,
                coalesce(nullif(btrim(f.commentaire), ''), '') AS commentaire,
                """
@@ -664,7 +709,8 @@ public class PilotageAnalyticsRepository {
                 " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f",
                 " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f"
                     + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id"
-                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id")
+                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id"
+                    + POINT_JOINS)
             + """
              ORDER BY d.jour DESC, coalesce(f.date_operation, d.jour::timestamp) DESC, f.operation_id DESC
              LIMIT ? OFFSET ?
@@ -850,18 +896,28 @@ public class PilotageAnalyticsRepository {
     var args = new ArrayList<>(scoped.args());
     String party = partyQuery == null ? "" : partyQuery.trim();
     if (!party.isEmpty()) {
-      scope += " AND (f.expediteur ILIKE ? OR f.beneficiaire ILIKE ? OR f.reference ILIKE ?)";
+      scope +=
+          " AND (f.expediteur ILIKE ? OR f.beneficiaire ILIKE ? OR f.reference ILIKE ?"
+              + " OR pto.nom ILIKE ? OR ptd.nom ILIKE ?)";
       String like = "%" + party.replace("%", "").replace("_", "") + "%";
       args.add(like);
       args.add(like);
       args.add(like);
+      args.add(like);
+      args.add(like);
     }
+    String statsScope =
+        party.isEmpty()
+            ? scope
+            : scope.replaceFirst(
+                " FROM pilotage.fait_operation AS f",
+                " FROM pilotage.fait_operation AS f" + POINT_JOINS);
     var stats =
         jdbc.queryForObject(
             "SELECT count(*)::bigint AS total,"
                 + " coalesce(avg(f.montant), 0) AS moyenne,"
                 + " coalesce(sum(f.montant), 0) AS montant_total "
-                + scope,
+                + statsScope,
             (rs, rowNum) ->
                 new AgenceTxStats(
                     rs.getLong("total"), rs.getBigDecimal("moyenne"), rs.getBigDecimal("montant_total")),
@@ -884,16 +940,12 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
-               coalesce(
-                 nullif(btrim(f.expediteur), ''),
-                 nullif(btrim(f.telephone_expediteur), ''),
-                 ''
-               ) AS expediteur,
-               coalesce(
-                 nullif(btrim(f.beneficiaire), ''),
-                 nullif(btrim(f.telephone), ''),
-                 ''
-               ) AS beneficiaire,
+               """
+            + EXPEDITEUR_SQL
+            + " AS expediteur, "
+            + BENEFICIAIRE_SQL
+            + """
+               AS beneficiaire,
                coalesce(s.statut_uniforme, '') AS statut,
                coalesce(nullif(btrim(dv.code), ''), '') AS devise,
                f.montant
@@ -902,7 +954,8 @@ public class PilotageAnalyticsRepository {
                 " FROM pilotage.fait_operation AS f",
                 " FROM pilotage.fait_operation AS f"
                     + " LEFT JOIN pilotage.dim_agent AS agent ON agent.agent_id = f.agent_id"
-                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id")
+                    + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id"
+                    + POINT_JOINS)
             + """
              ORDER BY d.jour DESC, coalesce(f.date_operation, d.jour::timestamp) DESC, f.operation_id DESC
              LIMIT ? OFFSET ?
@@ -944,7 +997,8 @@ public class PilotageAnalyticsRepository {
             " FROM pilotage.fait_operation AS f",
             " FROM pilotage.fait_operation AS f"
                 + " LEFT JOIN pilotage.dim_type_operation AS typ"
-                + " ON typ.type_operation_id = f.type_operation_id");
+                + " ON typ.type_operation_id = f.type_operation_id"
+                + POINT_JOINS);
     var sql =
         """
         SELECT * FROM (
@@ -961,16 +1015,12 @@ public class PilotageAnalyticsRepository {
                  coalesce(nullif(btrim(p.produit), ''), '') AS produit,
                  coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                  coalesce(nullif(btrim(typ.libelle), ''), '') AS type_operation,
-                 coalesce(
-                   nullif(btrim(f.expediteur), ''),
-                   nullif(btrim(f.telephone_expediteur), ''),
-                   ''
-                 ) AS expediteur,
-                 coalesce(
-                   nullif(btrim(f.beneficiaire), ''),
-                   nullif(btrim(f.telephone), ''),
-                   ''
-                 ) AS beneficiaire,
+                 """
+            + EXPEDITEUR_SQL
+            + " AS expediteur, "
+            + BENEFICIAIRE_SQL
+            + """
+                 AS beneficiaire,
                  coalesce(
         """
             + montantExpr
@@ -1092,8 +1142,12 @@ public class PilotageAnalyticsRepository {
                coalesce(nullif(btrim(p.ecran), ''), '') AS ecran,
                coalesce(nullif(btrim(p.partenaire), ''), '') AS partenaire,
                coalesce(nullif(btrim(agent.nom), ''), '') AS operateur,
-               coalesce(nullif(btrim(f.expediteur), ''), '') AS expediteur,
-               coalesce(nullif(btrim(f.beneficiaire), ''), '') AS beneficiaire,
+               """
+        + EXPEDITEUR_SQL
+        + " AS expediteur, "
+        + BENEFICIAIRE_SQL
+        + """
+               AS beneficiaire,
                coalesce(nullif(btrim(f.telephone), ''), '') AS telephone,
                coalesce(nullif(btrim(f.telephone_expediteur), ''), '') AS telephone_expediteur,
                coalesce(nullif(btrim(f.numero_abonnement), ''), '') AS numero_abonnement,
@@ -1131,6 +1185,8 @@ public class PilotageAnalyticsRepository {
         LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id
         LEFT JOIN pilotage.dim_pays AS po ON po.pays_id = f.pays_origine_id
         LEFT JOIN pilotage.dim_pays AS pd ON pd.pays_id = f.pays_destination_id
+        LEFT JOIN pilotage.dim_point AS pto ON pto.point_id = f.point_origine_id
+        LEFT JOIN pilotage.dim_point AS ptd ON ptd.point_id = f.point_destination_id
         """;
   }
 
