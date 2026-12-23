@@ -61,8 +61,8 @@ export function pilotageWalletFlow(
   const ecran = (tx.ecran || '').trim();
   const type = normalizeToken(tx.type_operation);
 
-  if (ecran === 'Envois' || ecran === 'Cashin') return 'in';
-  if (ecran === 'Retraits' || ecran === 'Cashout') return 'out';
+  if (ecran === 'Envois') return 'in';
+  if (ecran === 'Retraits') return 'out';
 
   if (ecran === 'MobileMoney') {
     if (type.includes('RETRAIT') || type.includes('CASHOUT') || type.includes('WITHDRAW')) return 'out';
@@ -70,12 +70,11 @@ export function pilotageWalletFlow(
     return null;
   }
 
-  if (ecran === 'TransfertFond') {
-    const names = agencyNames.map(normalizeName).filter(Boolean);
-    const from = normalizeName(tx.expediteur);
-    const to = normalizeName(tx.beneficiaire);
-    if (names.some((name) => name && to === name)) return 'in';
-    if (names.some((name) => name && from === name)) return 'out';
+  if (ecran === 'Cashin' || ecran === 'Cashout' || ecran === 'TransfertFond') {
+    const relative = flowRelativeToAgency(tx, agencyNames);
+    if (relative) return relative;
+    if (ecran === 'Cashin') return 'in';
+    if (ecran === 'Cashout') return 'out';
     return null;
   }
 
@@ -106,6 +105,18 @@ function normalizeToken(value: string | null | undefined): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, '');
+}
+
+function flowRelativeToAgency(
+  tx: Pick<PilotageAgenceTransaction, 'expediteur' | 'beneficiaire'>,
+  agencyNames: readonly string[]
+): PilotageWalletFlow | null {
+  const names = agencyNames.map(normalizeName).filter(Boolean);
+  const from = normalizeName(tx.expediteur);
+  const to = normalizeName(tx.beneficiaire);
+  if (names.some((name) => name && to === name)) return 'in';
+  if (names.some((name) => name && from === name)) return 'out';
+  return null;
 }
 
 function normalizeName(value: string | null | undefined): string {
