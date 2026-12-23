@@ -1437,7 +1437,6 @@ export class AgencesPageComponent implements OnInit {
       'zone_id',
       'ville',
       'commune',
-      'produit_ids',
       'activity_days',
       'inactive_since_days',
       'activity_month',
