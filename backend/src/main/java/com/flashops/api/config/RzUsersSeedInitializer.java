@@ -57,6 +57,9 @@ public class RzUsersSeedInitializer implements ApplicationRunner {
       }
       String email = emailFor(rz);
       var existing = utilisateurs.findByCourrielIgnoreCase(email);
+      if (existing.isEmpty() && utilisateurs.existsByResponsableZoneId(rz.getId())) {
+        continue;
+      }
       if (existing.isPresent()) {
         Utilisateur u = existing.get();
         boolean changed = false;

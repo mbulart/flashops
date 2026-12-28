@@ -2,7 +2,10 @@ package com.flashops.api.scope;
 
 import com.flashops.api.domain.Utilisateur;
 import com.flashops.api.repository.UtilisateurRepository;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -37,7 +40,10 @@ public class UserDataScopeService {
       if (rzId == null || rzId <= 0) {
         return UserDataScope.none();
       }
-      return UserDataScope.restricted(resolveRzAgenceIds(rzId), resolveRzZoneIds(rzId));
+      List<Integer> zoneIds = unionIds(resolveRzZoneIds(rzId), resolveRzVisibleZoneIds(rzId));
+      List<Integer> agenceIds =
+          unionIds(resolveRzAgenceIds(rzId), resolveRzVisibleAgenceIds(rzId));
+      return UserDataScope.restricted(agenceIds, zoneIds);
     }
     if ("BGFI".equals(code)) {
       return UserDataScope.restricted(resolveBgfiAgenceIds(), List.of());
@@ -138,5 +144,65 @@ public class UserDataScopeService {
         """,
         (rs, i) -> rs.getInt("id"),
         responsableZoneId);
+  }
+
+  /** Zones accordées en plus de celles dont le RZ est titulaire. */
+  private List<Integer> resolveRzVisibleZoneIds(int responsableZoneId) {
+    return jdbc.query(
+        """
+        SELECT z.id
+        FROM public.responsable_zone_visibilite AS v
+        JOIN public.zones AS z ON z.id = v.zone_id
+        WHERE v.responsable_zone_id = ?
+          AND z.actif = TRUE
+        ORDER BY z.id
+        """,
+        (rs, i) -> rs.getInt("id"),
+        responsableZoneId);
+  }
+
+  /**
+   * Agences des zones en visibilité : toute la zone, y compris les agences déjà
+   * rattachées au RZ titulaire, plus les agences sans zone assignées à ce titulaire.
+   */
+  private List<Integer> resolveRzVisibleAgenceIds(int responsableZoneId) {
+    return jdbc.query(
+        """
+        SELECT DISTINCT d.agence_id
+        FROM pilotage.dim_agence AS d
+        LEFT JOIN pilotage.dim_zone AS zn ON zn.zone_id = d.zone_id
+        LEFT JOIN public.zones AS z
+          ON lower(btrim(z.libelle)) = lower(btrim(zn.libelle))
+          OR (zn.code IS NOT NULL AND lower(btrim(z.code)) = lower(btrim(zn.code)))
+        WHERE d.agence_id <> 0
+          AND EXISTS (
+            SELECT 1
+            FROM public.responsable_zone_visibilite AS v
+            JOIN public.zones AS vz ON vz.id = v.zone_id AND vz.actif = TRUE
+            WHERE v.responsable_zone_id = ?
+              AND (
+                z.id = vz.id
+                OR (
+                  d.zone_id IS NULL
+                  AND vz.responsable_zone_id IS NOT NULL
+                  AND d.responsable_zone_id = vz.responsable_zone_id
+                )
+              )
+          )
+        ORDER BY d.agence_id
+        """,
+        (rs, i) -> rs.getInt("agence_id"),
+        responsableZoneId);
+  }
+
+  private static List<Integer> unionIds(List<Integer> first, List<Integer> second) {
+    Set<Integer> ids = new LinkedHashSet<>();
+    if (first != null) {
+      ids.addAll(first);
+    }
+    if (second != null) {
+      ids.addAll(second);
+    }
+    return new ArrayList<>(ids);
   }
 }

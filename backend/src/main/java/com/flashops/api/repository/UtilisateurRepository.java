@@ -16,4 +16,6 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Intege
 
   @EntityGraph(attributePaths = "role")
   Optional<Utilisateur> findWithRoleById(Integer id);
+
+  boolean existsByResponsableZoneId(Integer responsableZoneId);
 }
