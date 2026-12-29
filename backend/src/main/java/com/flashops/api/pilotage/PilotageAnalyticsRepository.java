@@ -664,12 +664,13 @@ public class PilotageAnalyticsRepository {
                 " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f" + POINT_JOINS);
     String montantExpr = PilotageMoneySql.value("f", "montant", q);
     String walletFlow = walletFlowDirectionSql();
+    // scope inclut déjà dim_produit AS p (PilotageSqlScope) : ne pas re-déclarer p.
+    String statsJoinSuffix =
+        " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id"
+            + (statsScope.contains("dim_point AS pto") ? "" : POINT_JOINS);
     String statsScopeJoined =
         statsScope.replaceFirst(
-            "(ON f\\.operation_id = fiche_ops\\.operation_id)",
-            "$1 LEFT JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id"
-                + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id"
-                + POINT_JOINS);
+            "(ON f\\.operation_id = fiche_ops\\.operation_id)", "$1" + statsJoinSuffix);
     var stats =
         jdbc.queryForObject(
             cte
