@@ -215,7 +215,7 @@ export class SidebarComponent implements OnInit {
           label: 'Bonus SAG',
           path: '/bonus-sag',
           icon: 'bi bi-cash-coin',
-          permission: ['dashboard.voir', 'agences.lire'],
+          permission: 'bonus.sag.lire',
         },
       ],
     },

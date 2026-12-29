@@ -33,7 +33,7 @@ public class BonusSagController {
       @RequestParam("to") String to,
       @RequestParam(value = "produit_id", required = false) List<Integer> produitIds) {
     int userId = AuthSupport.currentUserId();
-    permissions.requireAny(userId, "dashboard.voir", "agences.lire");
+    permissions.require(userId, "bonus.sag.lire");
     UserDataScope scope = dataScope.resolve(userId);
     List<Integer> restrict =
         scope.unrestricted() ? null : scope.intersectAgences(List.of());
