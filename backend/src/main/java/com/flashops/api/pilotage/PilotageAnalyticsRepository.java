@@ -663,6 +663,13 @@ public class PilotageAnalyticsRepository {
                 " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f",
                 " FROM fiche_ops INNER JOIN pilotage.fait_operation AS f" + POINT_JOINS);
     String montantExpr = PilotageMoneySql.value("f", "montant", q);
+    String walletFlow = walletFlowDirectionSql();
+    String statsScopeJoined =
+        statsScope.replaceFirst(
+            "(ON f\\.operation_id = fiche_ops\\.operation_id)",
+            "$1 LEFT JOIN pilotage.dim_produit AS p ON p.produit_id = f.produit_id"
+                + " LEFT JOIN pilotage.dim_type_operation AS typ ON typ.type_operation_id = f.type_operation_id"
+                + POINT_JOINS);
     var stats =
         jdbc.queryForObject(
             cte
@@ -672,11 +679,25 @@ public class PilotageAnalyticsRepository {
                 + "), 0) AS moyenne,"
                 + " coalesce(sum("
                 + montantExpr
-                + "), 0) AS montant_total "
-                + statsScope,
+                + "), 0) AS montant_total,"
+                + " coalesce(sum(CASE WHEN ("
+                + walletFlow
+                + ") = 1 THEN "
+                + montantExpr
+                + " ELSE 0 END), 0) AS montant_wallet_entree,"
+                + " coalesce(sum(CASE WHEN ("
+                + walletFlow
+                + ") = -1 THEN "
+                + montantExpr
+                + " ELSE 0 END), 0) AS montant_wallet_sortie "
+                + statsScopeJoined,
             (rs, rowNum) ->
                 new AgenceTxStats(
-                    rs.getLong("total"), rs.getBigDecimal("moyenne"), rs.getBigDecimal("montant_total")),
+                    rs.getLong("total"),
+                    rs.getBigDecimal("moyenne"),
+                    rs.getBigDecimal("montant_total"),
+                    rs.getBigDecimal("montant_wallet_entree"),
+                    rs.getBigDecimal("montant_wallet_sortie")),
             args.toArray());
     var sql =
         cte
@@ -723,7 +744,23 @@ public class PilotageAnalyticsRepository {
     BigDecimal moyenne = stats == null || stats.moyenne() == null ? BigDecimal.ZERO : stats.moyenne();
     BigDecimal montantTotal =
         stats == null || stats.montantTotal() == null ? BigDecimal.ZERO : stats.montantTotal();
-    return new AgenceTransactions(total, safePage, safeSize, moyenne, montantTotal, rows);
+    BigDecimal montantWalletEntree =
+        stats == null || stats.montantWalletEntree() == null
+            ? BigDecimal.ZERO
+            : stats.montantWalletEntree();
+    BigDecimal montantWalletSortie =
+        stats == null || stats.montantWalletSortie() == null
+            ? BigDecimal.ZERO
+            : stats.montantWalletSortie();
+    return new AgenceTransactions(
+        total,
+        safePage,
+        safeSize,
+        moyenne,
+        montantTotal,
+        montantWalletEntree,
+        montantWalletSortie,
+        rows);
   }
 
   /**
@@ -826,8 +863,89 @@ public class PilotageAnalyticsRepository {
       args.add(q.from());
       args.add(q.to());
     }
-    sql.append(") ");
+    sql.append(
+        """
+        ),
+        agency_wallet_labels AS (
+          SELECT DISTINCT pilotage.normaliser_libelle_point(lbl) AS label
+          FROM (
+            SELECT nom AS lbl
+            FROM pilotage.dim_agence
+            WHERE agence_id = ?
+            UNION ALL
+            SELECT nom_commercial
+            FROM pilotage.dim_agence
+            WHERE agence_id = ?
+              AND btrim(coalesce(nom_commercial, '')) <> ''
+          ) x
+          WHERE btrim(coalesce(lbl, '')) <> ''
+        )
+        """);
+    args.add(agenceId);
+    args.add(agenceId);
     return sql.toString();
+  }
+
+  /** 1 = entrée wallet, -1 = sortie wallet, sinon NULL (hors wallet). Aligné sur le front pilotage. */
+  private String walletFlowDirectionSql() {
+    String ecran = "btrim(coalesce(p.ecran, ''))";
+    String typeNorm =
+        "upper(regexp_replace(btrim(coalesce(typ.libelle, '')), '[^A-Z0-9]', '', 'g'))";
+    String benefMatch =
+        "EXISTS (SELECT 1 FROM agency_wallet_labels aw WHERE aw.label <> ''"
+            + " AND aw.label = pilotage.normaliser_libelle_point("
+            + BENEFICIAIRE_SQL
+            + "))";
+    String expMatch =
+        "EXISTS (SELECT 1 FROM agency_wallet_labels aw WHERE aw.label <> ''"
+            + " AND aw.label = pilotage.normaliser_libelle_point("
+            + EXPEDITEUR_SQL
+            + "))";
+    return "CASE "
+        + "WHEN "
+        + ecran
+        + " = 'Envois' THEN 1 "
+        + "WHEN "
+        + ecran
+        + " = 'Retraits' THEN -1 "
+        + "WHEN "
+        + ecran
+        + " = 'MobileMoney' AND ("
+        + typeNorm
+        + " LIKE '%RETRAIT%' OR "
+        + typeNorm
+        + " LIKE '%CASHOUT%' OR "
+        + typeNorm
+        + " LIKE '%WITHDRAW%') THEN 1 "
+        + "WHEN "
+        + ecran
+        + " = 'MobileMoney' AND ("
+        + typeNorm
+        + " LIKE '%DEPOT%' OR "
+        + typeNorm
+        + " LIKE '%CASHIN%' OR "
+        + typeNorm
+        + " LIKE '%DEPOSIT%') THEN -1 "
+        + "WHEN "
+        + ecran
+        + " IN ('Cashin', 'Cashout', 'TransfertFond') AND ("
+        + benefMatch
+        + ") THEN 1 "
+        + "WHEN "
+        + ecran
+        + " IN ('Cashin', 'Cashout', 'TransfertFond') AND ("
+        + expMatch
+        + ") THEN -1 "
+        + "WHEN "
+        + ecran
+        + " = 'Cashin' THEN 1 "
+        + "WHEN "
+        + ecran
+        + " = 'Cashout' THEN -1 "
+        + "WHEN "
+        + ecran
+        + " IN ('RechargesUnites', 'RechargesMega', 'ReportingCanal', 'ReportingEasyTV', 'ReportingBluesat', 'ReportingBleusat', 'Transactions') THEN 1 "
+        + "ELSE NULL END";
   }
 
   /**
@@ -2716,6 +2834,8 @@ public class PilotageAnalyticsRepository {
       int size,
       BigDecimal moyenne,
       BigDecimal montantTotal,
+      BigDecimal montantWalletEntree,
+      BigDecimal montantWalletSortie,
       List<AgenceTransactionRow> rows) {}
 
   public record TransactionListRow(
@@ -2791,7 +2911,12 @@ public class PilotageAnalyticsRepository {
       BigDecimal montantReception,
       Boolean tauxChange) {}
 
-  private record AgenceTxStats(long total, BigDecimal moyenne, BigDecimal montantTotal) {}
+  private record AgenceTxStats(
+      long total,
+      BigDecimal moyenne,
+      BigDecimal montantTotal,
+      BigDecimal montantWalletEntree,
+      BigDecimal montantWalletSortie) {}
 
   public record AgenceRankRow(
       int agenceId,

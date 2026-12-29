@@ -48,9 +48,10 @@ export function mapHeatColor(intensity: number): string {
 
 export function mapHeatStrokeColor(intensity: number): string {
   const x = Math.min(1, Math.max(0, intensity));
-  const hue = Math.round(lerpHeat(0, 142, x));
-  const sat = Math.round(lerpHeat(100, 86, x));
-  const light = Math.round(lerpHeat(40, 34, x));
+  // Contour : orange sombre → vert (évite un liseré rouge vif type « frontière » sur la carte).
+  const hue = Math.round(lerpHeat(24, 142, x));
+  const sat = Math.round(lerpHeat(88, 86, x));
+  const light = Math.round(lerpHeat(38, 34, x));
   return `hsl(${hue}, ${sat}%, ${light}%)`;
 }
 

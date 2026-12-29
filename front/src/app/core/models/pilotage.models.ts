@@ -409,6 +409,8 @@ export interface PilotageAgenceTransactionsPage {
   size: number;
   moyenne: number;
   montantTotal: number;
+  montant_wallet_entree: number;
+  montant_wallet_sortie: number;
   lignes: PilotageAgenceTransaction[];
 }
 

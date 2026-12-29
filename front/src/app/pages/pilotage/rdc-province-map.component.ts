@@ -24,6 +24,12 @@ import {
 } from '../../core/models/pilotage.models';
 import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
+import {
+  africaNeighborStyle,
+  isLikelyDrcGeoFeature,
+  rdcOutlineStyle,
+  rdcProvinceInteriorStroke,
+} from '../../shared/utils/map-border.utils';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
 import { PilotageLiveMapStore } from '../../core/services/pilotage-live-map.store';
 import { AuthService } from '../../core/services/auth.service';
@@ -429,6 +435,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private readonly auth = inject(AuthService);
   private map?: L.Map;
   private africa?: L.GeoJSON;
+  private drcOutline?: L.GeoJSON;
   private layer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private agencyDotsLayer?: L.LayerGroup;
@@ -484,8 +491,13 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   constructor() {
     effect(() => {
-      this.theme.mode();
-      this.africa?.setStyle(() => this.africaStyle());
+      const dark = this.theme.mode() === 'dark';
+      this.africa?.setStyle((feature) =>
+        isLikelyDrcGeoFeature(feature)
+          ? { interactive: false, stroke: false, fill: false, fillOpacity: 0, opacity: 0 }
+          : africaNeighborStyle(dark)
+      );
+      this.drcOutline?.setStyle(() => rdcOutlineStyle(dark));
       this.layer?.setStyle((feature) => this.styleOf(feature));
     });
     effect(() => {
@@ -521,10 +533,22 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.rebuild();
     void Promise.all([this.ensureGeo(), this.ensureAfrica()]).then(([geo, africa]) => {
       if (!this.map) return;
+      const dark = this.theme.mode() === 'dark';
       this.africa = L.geoJSON(africa as never, {
         interactive: false,
-        style: () => this.africaStyle(),
+        style: (feature) =>
+          isLikelyDrcGeoFeature(feature)
+            ? { interactive: false, stroke: false, fill: false, fillOpacity: 0, opacity: 0 }
+            : africaNeighborStyle(dark),
       }).addTo(this.map);
+      const drcFeatures =
+        (africa as GeoJson).features?.filter((f) => isLikelyDrcGeoFeature(f)) ?? [];
+      if (drcFeatures.length) {
+        this.drcOutline = L.geoJSON(
+          { type: 'FeatureCollection', features: drcFeatures } as never,
+          { interactive: false, style: () => rdcOutlineStyle(dark) }
+        ).addTo(this.map);
+      }
       this.layer = L.geoJSON(geo as never, {
         style: (feature) => this.styleOf(feature),
         onEachFeature: (feature, layer) => {
@@ -935,18 +959,8 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.map?.remove();
     this.map = undefined;
     this.africa = undefined;
+    this.drcOutline = undefined;
     this.layer = undefined;
-  }
-
-  private africaStyle(): L.PathOptions {
-    const dark = this.theme.mode() === 'dark';
-    return {
-      interactive: false,
-      color: dark ? '#1f2937' : '#9ca3af',
-      weight: 0.6,
-      fillColor: dark ? '#030712' : '#b7bcc4',
-      fillOpacity: 1,
-    };
   }
 
   private rebuild(): void {
@@ -965,19 +979,20 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private styleOf(feature: GeoJsonFeature | undefined): L.PathOptions {
     const dark = this.theme.mode() === 'dark';
     const idle = dark ? '#1f2937' : '#e5e7eb';
-    const idleStroke = dark ? '#4b5563' : '#9ca3af';
     const key = geoKey(String(feature?.properties?.['name'] ?? ''));
     const stat = this.byKey.get(key);
     const value = stat ? (this.metric === 'volume' ? stat.volume : stat.montant) : 0;
+    const interior = rdcProvinceInteriorStroke(dark);
     if (!stat || value <= 0) {
-      return { color: idleStroke, weight: 1, fillColor: idle, fillOpacity: 1 };
+      return { ...interior, fillColor: idle, fillOpacity: 1 };
     }
     const { min, max } = this.extent();
     const intensity = heatIntensity(value, min, max);
     // Palette froide (bleu → cyan) pour que le pulse rouge reste bien lisible.
     return {
+      ...interior,
       color: provinceActivityStroke(intensity),
-      weight: 1,
+      weight: 0.85,
       fillColor: provinceActivityFill(intensity),
       fillOpacity: 0.9,
     };

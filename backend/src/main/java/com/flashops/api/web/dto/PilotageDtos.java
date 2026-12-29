@@ -306,6 +306,8 @@ public final class PilotageDtos {
       int size,
       java.math.BigDecimal moyenne,
       java.math.BigDecimal montantTotal,
+      @JsonProperty("montant_wallet_entree") java.math.BigDecimal montantWalletEntree,
+      @JsonProperty("montant_wallet_sortie") java.math.BigDecimal montantWalletSortie,
       java.util.List<AgenceTransaction> lignes) {}
 
   /** Ligne de la liste globale Transactions (hors modal agence). */

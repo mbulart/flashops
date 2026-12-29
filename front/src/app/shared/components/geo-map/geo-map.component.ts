@@ -25,6 +25,11 @@ import {
 } from '../../../core/models/pilotage.models';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
+import {
+  africaNeighborStyle,
+  isLikelyDrcGeoFeature,
+  rdcOutlineStyle,
+} from '../../utils/map-border.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
 import {
   agencyPinLegendLabel,
@@ -460,16 +465,29 @@ type MapEngine = 'google' | 'leaflet';
         height: 2.35rem;
         border-radius: 999px;
         background: #fff;
-        border: 3px solid #ffd500;
+        border: 2px solid #ffd500;
         display: grid;
         place-items: center;
-        overflow: hidden;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        overflow: visible;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.1),
+          0 0 0 1px rgba(255, 255, 255, 0.85);
       }
       :host ::ng-deep .geo-brand-pin--compact .geo-brand-pin__mark {
         width: 2rem;
         height: 2rem;
-        border-width: 3px;
+        border-width: 2px;
+      }
+      :host ::ng-deep .geo-brand-pin__ring {
+        position: absolute;
+        inset: -5px;
+        border-radius: 999px;
+        border: 2px solid var(--geo-ring, #ffd500);
+        opacity: 0.42;
+        pointer-events: none;
+      }
+      :host ::ng-deep .geo-brand-pin__mark {
+        position: relative;
       }
       :host ::ng-deep .geo-brand-pin--compact .geo-brand-pin__mark img {
         width: 1.2rem;
@@ -695,6 +713,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private leafletTilesLite?: L.TileLayer;
   private leafletLayer?: L.LayerGroup;
   private africaLayer?: L.GeoJSON;
+  private drcOutlineLayer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private activePulseMarker?: L.Marker;
   private googlePulseMarker?: google.maps.Marker;
@@ -744,6 +763,11 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       if (!tx?.latitude || !tx.longitude) return;
       this.lastPulsedId = id;
       this.zone.runOutsideAngular(() => this.pulseAgency(tx.latitude!, tx.longitude!));
+    });
+    effect(() => {
+      this.theme.mode();
+      if (this.destroyed) return;
+      this.zone.runOutsideAngular(() => this.refreshGeoOutlines());
     });
   }
 
@@ -897,6 +921,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         /* ignore */
       }
       this.africaLayer = undefined;
+      this.drcOutlineLayer = undefined;
       this.leafletMap = undefined;
       this.leafletTiles = undefined;
       this.leafletLayer = undefined;
@@ -1179,6 +1204,18 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         style: (feature) => this.africaCountryStyle(feature),
       });
       this.africaLayer.addTo(this.leafletMap);
+      const drcFeatures =
+        (geo as GeoJsonLike).features?.filter((f) => isLikelyDrcGeoFeature(f)) ?? [];
+      if (drcFeatures.length) {
+        this.drcOutlineLayer = L.geoJSON(
+          { type: 'FeatureCollection', features: drcFeatures } as never,
+          {
+            interactive: false,
+            style: () => rdcOutlineStyle(this.theme.mode() === 'dark'),
+          }
+        );
+        this.drcOutlineLayer.addTo(this.leafletMap);
+      }
       this.africaLayer.bringToBack();
       this.leafletTilesLite?.bringToBack();
     } catch {
@@ -1186,9 +1223,16 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
   }
 
+  private refreshGeoOutlines(): void {
+    if (!this.leafletMap) return;
+    const dark = this.theme.mode() === 'dark';
+    this.africaLayer?.setStyle((feature) => this.africaCountryStyle(feature));
+    this.drcOutlineLayer?.setStyle(() => rdcOutlineStyle(dark));
+  }
+
   private africaCountryStyle(feature: unknown): L.PathOptions {
     const dark = this.theme.mode() === 'dark';
-    if (isLikelyDrcCountry(feature)) {
+    if (isLikelyDrcGeoFeature(feature)) {
       return {
         interactive: false,
         stroke: false,
@@ -1197,13 +1241,7 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         opacity: 0,
       };
     }
-    return {
-      interactive: false,
-      color: dark ? '#1f2937' : '#9ca3af',
-      weight: 0.5,
-      fillColor: dark ? '#030712' : '#b7bcc4',
-      fillOpacity: dark ? 0.72 : 0.55,
-    };
+    return africaNeighborStyle(dark);
   }
 
   /** Gel de la vue courante pendant zoom/pan : capture canvas des tuiles déjà CORS. */
@@ -1712,7 +1750,8 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         iconAnchor: [spec.anchorX, spec.anchorY],
         html:
           `<div class="geo-brand-pin${compactClass}${missingClass}">` +
-          `<div class="geo-brand-pin__mark" style="border-color:${escapeHtml(spec.ringColor)};background:${escapeHtml(spec.bgColor)}">` +
+          `<div class="geo-brand-pin__mark" style="border-color:${escapeHtml(spec.ringColor)};background:${escapeHtml(spec.bgColor)};--geo-ring:${escapeHtml(spec.ringColor)}">` +
+          `<span class="geo-brand-pin__ring" aria-hidden="true"></span>` +
           `<img src="${escapeHtml(spec.url)}" alt="" /></div>` +
           (spec.label ? `<div class="geo-brand-pin__label">${escapeHtml(spec.label)}</div>` : '') +
           `</div>`,
@@ -1944,7 +1983,7 @@ function flatTopHexSvg(
     .join(' ');
   return (
     `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">` +
-    `<polygon points="${points}" fill="${fill}" fill-opacity="${fillOpacity}" stroke="${stroke}" stroke-width="1" stroke-linejoin="miter"/>` +
+    `<polygon points="${points}" fill="${fill}" fill-opacity="${fillOpacity}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
     `</svg>`
   );
 }
@@ -1969,24 +2008,3 @@ function escapeHtml(s: string): string {
 
 type GeoJsonLike = { type?: string; features?: unknown[] };
 
-/** Identifie la RDC dans africa.geojson (properties souvent vides). */
-function isLikelyDrcCountry(feature: unknown): boolean {
-  try {
-    const layer = L.geoJSON(feature as never);
-    const b = layer.getBounds();
-    if (!b.isValid()) return false;
-    const c = b.getCenter();
-    const latSpan = b.getNorth() - b.getSouth();
-    const lngSpan = b.getEast() - b.getWest();
-    return (
-      c.lat > -5.5 &&
-      c.lat < 2.5 &&
-      c.lng > 20 &&
-      c.lng < 28.5 &&
-      latSpan > 10 &&
-      lngSpan > 10
-    );
-  } catch {
-    return false;
-  }
-}

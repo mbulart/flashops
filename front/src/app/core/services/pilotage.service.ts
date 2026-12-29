@@ -758,13 +758,23 @@ function normalizeAgenceFiche(raw: PilotageAgenceFiche): PilotageAgenceFiche {
 }
 
 function normalizeAgenceTransactions(raw: PilotageAgenceTransactionsPage): PilotageAgenceTransactionsPage {
-  const page = raw as PilotageAgenceTransactionsPage & { montant_total?: number };
+  const page = raw as PilotageAgenceTransactionsPage & {
+    montant_total?: number;
+    montantWalletEntree?: number;
+    montantWalletSortie?: number;
+  };
   return {
     total: Number(raw?.total ?? 0),
     page: Number(raw?.page ?? 1),
     size: Number(raw?.size ?? 10),
     moyenne: Number(raw?.moyenne ?? 0),
     montantTotal: Number(page?.montantTotal ?? page?.montant_total ?? 0),
+    montant_wallet_entree: Number(
+      raw?.montant_wallet_entree ?? page?.montantWalletEntree ?? 0
+    ),
+    montant_wallet_sortie: Number(
+      raw?.montant_wallet_sortie ?? page?.montantWalletSortie ?? 0
+    ),
     lignes: (raw?.lignes ?? []).map((line) => {
       const row = line as PilotageAgenceTransaction & {
         operation_id?: number;

@@ -318,6 +318,8 @@ public class PilotageAnalyticsService {
           pageData.size(),
           pageData.moyenne(),
           pageData.montantTotal(),
+          pageData.montantWalletEntree(),
+          pageData.montantWalletSortie(),
           lignes);
     } catch (DataAccessException ex) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "pilotage indisponible");

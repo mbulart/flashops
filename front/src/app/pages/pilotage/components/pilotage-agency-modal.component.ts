@@ -343,6 +343,20 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
                   <span class="tx-total__label">Ticket moyen</span>
                   <strong class="tx-total__value">{{ formatValeurFr(txPage()!.moyenne, appliedDevise) }}</strong>
                 </div>
+                <div class="tx-total tx-total--wallet-in">
+                  <span class="tx-total__label">
+                    <i class="bi bi-arrow-down-left tx-flow tx-flow--in" aria-hidden="true"></i>
+                    Entrée wallet
+                  </span>
+                  <strong class="tx-total__value">{{ formatValeurFr(txPage()!.montant_wallet_entree, appliedDevise) }}</strong>
+                </div>
+                <div class="tx-total tx-total--wallet-out">
+                  <span class="tx-total__label">
+                    <i class="bi bi-arrow-up-right tx-flow tx-flow--out" aria-hidden="true"></i>
+                    Sortie wallet
+                  </span>
+                  <strong class="tx-total__value">{{ formatValeurFr(txPage()!.montant_wallet_sortie, appliedDevise) }}</strong>
+                </div>
               </div>
             }
 
@@ -631,6 +645,11 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       gap: 0.45rem;
       margin: 0 0 0.75rem;
     }
+    @media (min-width: 720px) {
+      .tx-totals {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
 
     .tx-total {
       display: flex;
@@ -643,11 +662,22 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
     }
 
     .tx-total__label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
       font-size: 0.68rem;
       font-weight: 650;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--text-muted, #6b7280);
+    }
+    .tx-total--wallet-in {
+      border-color: color-mix(in srgb, #16a34a 45%, var(--card-border, #e5e7eb));
+      background: color-mix(in srgb, #16a34a 10%, var(--card-bg, #fff));
+    }
+    .tx-total--wallet-out {
+      border-color: color-mix(in srgb, #e60023 40%, var(--card-border, #e5e7eb));
+      background: color-mix(in srgb, #e60023 8%, var(--card-bg, #fff));
     }
 
     .tx-total__value {
@@ -868,7 +898,10 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
       }
 
       .tx-totals {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tx-totals .tx-total:nth-child(5):nth-last-child(1) {
+        grid-column: 1 / -1;
       }
 
       .agency-modal {
@@ -1799,7 +1832,16 @@ export class PilotageAgencyModalComponent implements OnChanges, OnInit, OnDestro
       !!this.appliedSousProduit ||
       (this.inheritParentProduits && !!this.criteria.produitIds?.length);
     if (productCascade && !produitIds.length) {
-      this.txPage.set({ total: 0, page: 1, size: this.pageSize(), moyenne: 0, montantTotal: 0, lignes: [] });
+      this.txPage.set({
+        total: 0,
+        page: 1,
+        size: this.pageSize(),
+        moyenne: 0,
+        montantTotal: 0,
+        montant_wallet_entree: 0,
+        montant_wallet_sortie: 0,
+        lignes: [],
+      });
       this.agencyStats.set(null);
       this.txLoading.set(false);
       this.txError.set(false);
