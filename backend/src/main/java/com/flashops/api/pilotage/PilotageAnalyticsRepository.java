@@ -1037,7 +1037,7 @@ public class PilotageAnalyticsRepository {
                 + " coalesce(sum(f.montant), 0) AS montant_total "
                 + statsScope,
             (rs, rowNum) ->
-                new AgenceTxStats(
+                new TxPageStats(
                     rs.getLong("total"), rs.getBigDecimal("moyenne"), rs.getBigDecimal("montant_total")),
             args.toArray());
     var sql =
@@ -2910,6 +2910,8 @@ public class PilotageAnalyticsRepository {
       BigDecimal taux,
       BigDecimal montantReception,
       Boolean tauxChange) {}
+
+  private record TxPageStats(long total, BigDecimal moyenne, BigDecimal montantTotal) {}
 
   private record AgenceTxStats(
       long total,
