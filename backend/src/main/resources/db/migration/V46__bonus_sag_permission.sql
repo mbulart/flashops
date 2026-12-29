@@ -1,6 +1,6 @@
 -- Bonus SAG : permission dédiée (hors rôle VAS qui garde dashboard/agences sans bonus).
 
-INSERT INTO permissions (code, libelle, categorie)
+INSERT INTO permissions (code, libelle, module)
 VALUES ('bonus.sag.lire', 'Bonus SAG — lecture et calcul', 'reporting')
 ON CONFLICT (code) DO NOTHING;
 
