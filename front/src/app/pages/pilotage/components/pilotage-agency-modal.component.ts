@@ -809,11 +809,15 @@ const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
     }
 
     .tx-alert td {
-      background: rgba(217, 119, 6, 0.1);
+      background: color-mix(in srgb, #d97706 12%, var(--card-bg, #fff));
     }
 
     .tx-alert td:first-child {
       box-shadow: inset 3px 0 0 #d97706;
+    }
+
+    .tx-alert td.tx-amount-col {
+      background: color-mix(in srgb, #d97706 12%, var(--card-bg, #fff));
     }
 
     .tx-flag {

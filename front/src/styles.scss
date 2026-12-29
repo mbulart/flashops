@@ -3309,7 +3309,9 @@ fieldset:disabled .btn-primary {
 .tx-flow { font-size: 0.95rem; line-height: 1; }
 .tx-flow--in { color: #15803d; }
 .tx-flow--out { color: #b91c1c; }
-.tx-alert .tx-amount-col { background: #fbf3e6; }
+.tx-alert .tx-amount-col {
+  background: color-mix(in srgb, #d97706 12%, var(--card-bg, #fff));
+}
 .tx-badge[data-produit='WU'] { background: #fff4b8; color: #5c4a00; border-color: #e6c000; }
 .tx-badge[data-produit='RIA'] { background: #ffe4cc; color: #9a3412; border-color: #fdba74; }
 .tx-badge[data-produit='MONEYGRAM'] { background: #f4d6d8; color: #7a1f2b; border-color: #e3a8ae; }
