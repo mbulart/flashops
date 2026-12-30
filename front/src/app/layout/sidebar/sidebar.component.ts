@@ -217,6 +217,12 @@ export class SidebarComponent implements OnInit {
           icon: 'bi bi-cash-coin',
           permission: 'bonus.sag.lire',
         },
+        {
+          label: 'Prévention',
+          path: '/prevention-resiliation',
+          icon: 'bi bi-shield-exclamation',
+          permission: 'prevention.resiliation.lire',
+        },
       ],
     },
     {

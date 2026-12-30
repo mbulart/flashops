@@ -61,6 +61,14 @@ export const routes: Routes = [
         canActivate: [permissionGuard('bonus.sag.lire')],
       },
       {
+        path: 'prevention-resiliation',
+        loadComponent: () =>
+          import('./pages/prevention-resiliation/prevention-resiliation.page').then(
+            (m) => m.PreventionResiliationPageComponent
+          ),
+        canActivate: [permissionGuard('prevention.resiliation.lire')],
+      },
+      {
         path: 'approvisionnement-vas',
         redirectTo: 'approvisionnement-vas/momo',
         pathMatch: 'full',

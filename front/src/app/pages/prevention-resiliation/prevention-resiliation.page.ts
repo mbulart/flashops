@@ -1,0 +1,648 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  PreventionAgenceRow,
+  PreventionListes,
+  PreventionPane,
+} from '../../core/models/prevention-resiliation.models';
+import { AppSettingsService } from '../../core/services/app-settings.service';
+import { PreventionResiliationService } from '../../core/services/prevention-resiliation.service';
+import { ToastService } from '../../core/services/toast.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { SectionCardComponent } from '../../shared/components/section-card/section-card.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { exportExcel, formatNumberFr } from '../../shared/utils/format.utils';
+
+const PANES: { id: PreventionPane; label: string; hint: string }[] = [
+  {
+    id: 'prioritaires',
+    label: 'Prioritaires',
+    hint: 'Encore actives, 7 jours ou moins sur les 30 derniers jours',
+  },
+  {
+    id: 'baisses',
+    label: 'En baisse',
+    hint: 'Volume 60 j sous 80 % du précédent, au plus 10 jours actifs',
+  },
+  {
+    id: 'silencieuses',
+    label: 'Silencieuses',
+    hint: 'Aucune opération depuis 30 jours ou plus',
+  },
+];
+
+@Component({
+  selector: 'app-prevention-resiliation-page',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    PageHeaderComponent,
+    SectionCardComponent,
+    SkeletonComponent,
+    EmptyStateComponent,
+  ],
+  template: `
+    @if (exporting()) {
+      <div class="export-loader" role="status" aria-live="polite" aria-busy="true">
+        <div class="export-loader__card">
+          <img
+            class="export-loader__mark flash-brand-pulse"
+            [src]="exportFavicon()"
+            alt=""
+            width="64"
+            height="64"
+          />
+          <p class="export-loader__title">Export en cours</p>
+          <p class="export-loader__hint">Préparation du classeur Excel</p>
+          <div class="export-loader__line">
+            <span
+              class="export-loader__track"
+              role="progressbar"
+              [attr.aria-valuenow]="exportProgress()"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span class="export-loader__bar" [style.width.%]="exportProgress()"></span>
+            </span>
+            <span class="export-loader__pct">{{ exportProgress() }}%</span>
+          </div>
+        </div>
+      </div>
+    }
+
+    <app-page-header
+      title="Prévention résiliation"
+      [subtitle]="headerSubtitle()"
+    >
+      <div actions class="d-flex gap-2 flex-wrap">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="loading() || exporting()"
+          (click)="reload()"
+        >
+          <i class="bi bi-arrow-clockwise me-1"></i>
+          Actualiser
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="!data() || loading() || exporting()"
+          (click)="exportCurrent()"
+        >
+          <i class="bi bi-file-earmark-excel me-1"></i>
+          Exporter cette liste
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="!data() || loading() || exporting()"
+          (click)="exportAll()"
+        >
+          <i class="bi bi-file-earmark-excel me-1"></i>
+          Exporter les 3 listes
+        </button>
+      </div>
+    </app-page-header>
+
+    @if (loading()) {
+      <div class="row g-3 mb-3">
+        @for (_ of [1, 2, 3]; track $index) {
+          <div class="col-md-4">
+            <app-skeleton type="kpi" />
+          </div>
+        }
+      </div>
+      <app-skeleton type="table" [rows]="8" [cols]="6" />
+    } @else if (error()) {
+      <app-empty-state
+        title="Listes indisponibles"
+        message="Impossible de charger les agences à surveiller."
+        icon="bi bi-exclamation-triangle"
+      >
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="reload()">
+          Réessayer
+        </button>
+      </app-empty-state>
+    } @else if (data(); as listes) {
+      <div class="prevention-kpis mb-3">
+        @for (pane of panes; track pane.id) {
+          <button
+            type="button"
+            class="prevention-kpi"
+            [class.is-active]="activePane() === pane.id"
+            [attr.data-pane]="pane.id"
+            (click)="setPane(pane.id)"
+          >
+            <span class="prevention-kpi__label">{{ pane.label }}</span>
+            <strong class="prevention-kpi__value">{{ countOf(listes, pane.id) }}</strong>
+            <span class="prevention-kpi__hint">{{ pane.hint }}</span>
+          </button>
+        }
+      </div>
+
+      <app-section-card [title]="paneTitle()" [subtitle]="paneHint()" [noPadding]="true">
+        <div actions class="prevention-search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Agence, code, POS, zone…"
+            [ngModel]="query()"
+            (ngModelChange)="query.set($event)"
+          />
+        </div>
+
+        <ul class="nav nav-tabs nav-tabs-ranking px-3 pt-2 mb-0" role="tablist">
+          @for (pane of panes; track pane.id) {
+            <li class="nav-item" role="presentation">
+              <button
+                type="button"
+                class="nav-link"
+                role="tab"
+                [class.active]="activePane() === pane.id"
+                [attr.aria-selected]="activePane() === pane.id"
+                (click)="setPane(pane.id)"
+              >
+                {{ pane.label }}
+                <span class="prevention-tab-count">{{ countOf(listes, pane.id) }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (visibleRows().length === 0) {
+          <app-empty-state
+            [title]="query().trim() ? 'Aucun résultat' : 'Aucune agence dans cette liste'"
+            [message]="query().trim() ? 'Modifiez la recherche.' : paneHint()"
+            icon="bi bi-inbox"
+          />
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-sm align-middle prevention-table mb-0">
+              <thead>
+                <tr>
+                  <th>Agence</th>
+                  <th>POS / FP</th>
+                  <th>Région / zone</th>
+                  <th>Dernière opération</th>
+                  @if (activePane() !== 'silencieuses') {
+                    <th class="text-end">Jours actifs 30 j</th>
+                    <th class="text-end">Volume 30 j</th>
+                    <th class="text-end">Volume 60 j</th>
+                    <th class="text-end">60 j précédents</th>
+                    <th class="text-end">Évolution</th>
+                    <th class="text-end">WU 30 j</th>
+                  } @else {
+                    <th class="text-end">Jours de silence</th>
+                    <th class="text-end">Volume 60 j</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of visibleRows(); track row.agence_id) {
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">{{ row.nom || row.code_agence }}</div>
+                      <div class="text-muted small">{{ row.code_agence }}</div>
+                    </td>
+                    <td class="small">{{ row.pos_id || '—' }} / {{ row.fp_agent || '—' }}</td>
+                    <td>
+                      <div>{{ row.region || '—' }}</div>
+                      <div class="text-muted small">
+                        {{ row.zone || '—' }}
+                        @if (row.responsable_zone) {
+                          · {{ row.responsable_zone }}
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <div>{{ formatDate(row.derniere_tx) }}</div>
+                      @if (row.jours_inactivite != null && activePane() !== 'silencieuses') {
+                        <div class="text-muted small">{{ row.jours_inactivite }} j</div>
+                      }
+                    </td>
+                    @if (activePane() !== 'silencieuses') {
+                      <td class="text-end">
+                        <span
+                          class="prevention-days"
+                          [class.is-low]="row.jours_actifs_30 <= 3"
+                        >
+                          {{ row.jours_actifs_30 }}
+                        </span>
+                      </td>
+                      <td class="text-end">{{ formatNb(row.volume_30) }}</td>
+                      <td class="text-end">{{ formatNb(row.volume_60) }}</td>
+                      <td class="text-end">{{ formatNb(row.volume_60_avant) }}</td>
+                      <td class="text-end">{{ formatRatio(row.ratio_60) }}</td>
+                      <td class="text-end">{{ formatNb(row.wu_30) }}</td>
+                    } @else {
+                      <td class="text-end">
+                        <span
+                          class="prevention-days"
+                          [class.is-low]="(row.jours_inactivite ?? 9999) >= 90"
+                        >
+                          {{ row.jours_inactivite ?? 'Jamais' }}
+                        </span>
+                      </td>
+                      <td class="text-end">{{ formatNb(row.volume_60) }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </app-section-card>
+    }
+  `,
+  styles: `
+    .prevention-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .prevention-kpi {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+      text-align: left;
+      padding: 0.9rem 1rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--card-border, #e5e7eb);
+      background: var(--card-bg, #fff);
+      color: inherit;
+    }
+    .prevention-kpi.is-active {
+      border-color: #ffd500;
+      box-shadow: 0 0 0 1px #ffd500 inset;
+    }
+    .prevention-kpi__label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-muted, #6b7280);
+    }
+    .prevention-kpi__value {
+      font-size: 1.55rem;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .prevention-kpi__hint {
+      font-size: 0.75rem;
+      color: var(--text-muted, #6b7280);
+    }
+    .prevention-search {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 14rem;
+    }
+    .prevention-search i {
+      color: var(--text-muted, #6b7280);
+    }
+    .prevention-tab-count {
+      display: inline-flex;
+      min-width: 1.35rem;
+      justify-content: center;
+      margin-left: 0.35rem;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 10%, transparent);
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .prevention-table th {
+      white-space: nowrap;
+      font-size: 0.75rem;
+      color: var(--text-muted, #6b7280);
+    }
+    .prevention-days {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .prevention-days.is-low {
+      color: #b45309;
+    }
+    .export-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 1080;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(17, 17, 17, 0.32);
+      backdrop-filter: blur(5px);
+    }
+    .export-loader__card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-width: 16.5rem;
+      padding: 1.65rem 2rem 1.4rem;
+      border-radius: 1rem;
+      background: var(--card-bg, #fff);
+      border: 1px solid var(--card-border, #e5e7eb);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+    }
+    .export-loader__card::before {
+      content: '';
+      width: 2.75rem;
+      height: 3px;
+      margin-bottom: 0.85rem;
+      border-radius: 999px;
+      background: #ffd500;
+    }
+    .export-loader__mark {
+      width: 3.5rem;
+      height: 3.5rem;
+      object-fit: contain;
+      margin-bottom: 0.45rem;
+    }
+    .export-loader__title {
+      margin: 0;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--bs-body-color, #111);
+    }
+    .export-loader__hint {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted, #6b7280);
+    }
+    .export-loader__line {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      width: 11.5rem;
+      margin-top: 0.85rem;
+    }
+    .export-loader__track {
+      flex: 1;
+      height: 2px;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 14%, transparent);
+      overflow: hidden;
+    }
+    .export-loader__bar {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: #ffd500;
+      transition: width 0.28s ease;
+    }
+    .export-loader__pct {
+      flex: 0 0 auto;
+      font-size: 0.6875rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: var(--text-muted, #9ca3af);
+    }
+    @media (max-width: 767.98px) {
+      .prevention-kpis {
+        grid-template-columns: 1fr;
+      }
+    }
+  `,
+})
+export class PreventionResiliationPageComponent implements OnInit {
+  private readonly api = inject(PreventionResiliationService);
+  private readonly toast = inject(ToastService);
+  private readonly appSettings = inject(AppSettingsService);
+
+  readonly panes = PANES;
+  readonly loading = signal(true);
+  readonly error = signal(false);
+  readonly exporting = signal(false);
+  readonly exportProgress = signal(0);
+  readonly data = signal<PreventionListes | null>(null);
+  readonly activePane = signal<PreventionPane>('prioritaires');
+  readonly query = signal('');
+
+  private exportCreep: ReturnType<typeof setInterval> | null = null;
+
+  readonly headerSubtitle = computed(() => {
+    const asOf = this.data()?.as_of;
+    const date = asOf ? this.formatDate(asOf) : '';
+    return date
+      ? `SAG WU encore sous contrat · observation ${date}`
+      : 'SAG WU encore sous contrat, à contacter avant un arrêt';
+  });
+
+  readonly visibleRows = computed(() => {
+    const listes = this.data();
+    if (!listes) return [];
+    const rows = this.rowsOf(listes, this.activePane());
+    const q = this.query().trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) => this.matches(row, q));
+  });
+
+  ngOnInit(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.loading.set(true);
+    this.error.set(false);
+    this.api.listes().subscribe({
+      next: (listes) => {
+        this.data.set(listes);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+        this.toast.error('Chargement des listes impossible.');
+      },
+    });
+  }
+
+  setPane(pane: PreventionPane): void {
+    this.activePane.set(pane);
+  }
+
+  paneTitle(): string {
+    return PANES.find((p) => p.id === this.activePane())?.label ?? 'Liste';
+  }
+
+  paneHint(): string {
+    return PANES.find((p) => p.id === this.activePane())?.hint ?? '';
+  }
+
+  countOf(listes: PreventionListes, pane: PreventionPane): number {
+    return this.rowsOf(listes, pane).length;
+  }
+
+  formatNb(n: number): string {
+    return formatNumberFr(n);
+  }
+
+  formatDate(value: string | null): string {
+    if (!value) return '—';
+    const [y, m, d] = value.slice(0, 10).split('-');
+    if (!y || !m || !d) return value;
+    return `${d}/${m}/${y}`;
+  }
+
+  formatRatio(ratio: number | null): string {
+    if (ratio == null) return '—';
+    return `${Math.round(ratio * 100)} %`;
+  }
+
+  exportFavicon(): string {
+    return this.appSettings.settings().favicon || '/branding/logo-light1.png';
+  }
+
+  async exportCurrent(): Promise<void> {
+    const listes = this.data();
+    if (!listes || this.exporting()) return;
+    const pane = this.activePane();
+    await this.runExport(pane, [this.sheetOf(pane, this.visibleRows())], listes.as_of);
+  }
+
+  async exportAll(): Promise<void> {
+    const listes = this.data();
+    if (!listes || this.exporting()) return;
+    await this.runExport(
+      'trois-listes',
+      [
+        this.sheetOf('prioritaires', listes.prioritaires),
+        this.sheetOf('baisses', listes.baisses),
+        this.sheetOf('silencieuses', listes.silencieuses),
+      ],
+      listes.as_of
+    );
+  }
+
+  private rowsOf(listes: PreventionListes, pane: PreventionPane): PreventionAgenceRow[] {
+    if (pane === 'baisses') return listes.baisses ?? [];
+    if (pane === 'silencieuses') return listes.silencieuses ?? [];
+    return listes.prioritaires ?? [];
+  }
+
+  private matches(row: PreventionAgenceRow, q: string): boolean {
+    return [
+      row.nom,
+      row.code_agence,
+      row.pos_id,
+      row.fp_agent,
+      row.region,
+      row.zone,
+      row.responsable_zone,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(q);
+  }
+
+  private sheetOf(pane: PreventionPane, rows: PreventionAgenceRow[]) {
+    const label = PANES.find((p) => p.id === pane)?.label ?? pane;
+    return {
+      name: label,
+      columns: [
+        { key: 'nom', label: 'Agence' },
+        { key: 'code_agence', label: 'Code' },
+        { key: 'pos_id', label: 'POS' },
+        { key: 'fp_agent', label: 'FP' },
+        { key: 'region', label: 'Région' },
+        { key: 'zone', label: 'Zone' },
+        { key: 'responsable_zone', label: 'RZ' },
+        { key: 'derniere_tx', label: 'Dernière opération' },
+        { key: 'jours_inactivite', label: 'Jours de silence' },
+        { key: 'jours_actifs_30', label: 'Jours actifs 30 j' },
+        { key: 'volume_30', label: 'Volume 30 j' },
+        { key: 'volume_60', label: 'Volume 60 j' },
+        { key: 'volume_60_avant', label: 'Volume 60 j précédents' },
+        { key: 'ratio', label: 'Évolution 60 j' },
+        { key: 'wu_30', label: 'WU 30 j' },
+        { key: 'produits_30', label: 'Familles 30 j' },
+      ],
+      rows: rows.map((row) => ({
+        nom: row.nom,
+        code_agence: row.code_agence,
+        pos_id: row.pos_id,
+        fp_agent: row.fp_agent,
+        region: row.region,
+        zone: row.zone,
+        responsable_zone: row.responsable_zone,
+        derniere_tx: this.formatDate(row.derniere_tx),
+        jours_inactivite: row.jours_inactivite ?? '',
+        jours_actifs_30: row.jours_actifs_30,
+        volume_30: row.volume_30,
+        volume_60: row.volume_60,
+        volume_60_avant: row.volume_60_avant,
+        ratio: this.formatRatio(row.ratio_60),
+        wu_30: row.wu_30,
+        produits_30: row.produits_30,
+      })),
+    };
+  }
+
+  private uniqueFilename(kind: string): string {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const nonce =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID().slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+    return `prevention-resiliation-${kind}-${stamp}-${nonce}.xlsx`;
+  }
+
+  private async runExport(
+    kind: string,
+    sheets: ReturnType<PreventionResiliationPageComponent['sheetOf']>[],
+    asOf: string
+  ): Promise<void> {
+    this.exporting.set(true);
+    this.exportProgress.set(8);
+    this.startExportCreep();
+    try {
+      await exportExcel({
+        filename: this.uniqueFilename(kind),
+        title: 'Prévention résiliation',
+        subtitle: PANES.find((p) => p.id === kind)?.label ?? 'Trois listes de surveillance',
+        meta: [
+          { label: 'Observation', value: this.formatDate(asOf) },
+          { label: 'Périmètre', value: 'SAG WU encore sous contrat' },
+        ],
+        kpis: [
+          { label: 'Prioritaires', value: this.data()?.prioritaires.length ?? 0 },
+          { label: 'En baisse', value: this.data()?.baisses.length ?? 0 },
+          { label: 'Silencieuses', value: this.data()?.silencieuses.length ?? 0 },
+        ],
+        sheets,
+      });
+      this.exportProgress.set(100);
+      this.toast.success('Export Excel prêt.');
+    } catch {
+      this.toast.error('Export Excel impossible.');
+    } finally {
+      this.stopExportCreep();
+      this.exporting.set(false);
+      this.exportProgress.set(0);
+    }
+  }
+
+  private startExportCreep(): void {
+    this.stopExportCreep();
+    this.exportCreep = setInterval(() => {
+      const current = this.exportProgress();
+      if (current < 86) this.exportProgress.set(current + 2);
+    }, 280);
+  }
+
+  private stopExportCreep(): void {
+    if (this.exportCreep != null) {
+      clearInterval(this.exportCreep);
+      this.exportCreep = null;
+    }
+  }
+}
