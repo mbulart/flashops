@@ -225,6 +225,7 @@ type MapEngine = 'google' | 'leaflet';
         min-height: 0;
         border-radius: 0.5rem;
         overflow: hidden;
+        isolation: isolate;
         display: flex;
         flex-direction: column;
       }
@@ -680,13 +681,12 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   get liveEnabled(): boolean {
-    return (
-      !!this.criteria &&
-      criteriaIncludesToday(this.criteria) &&
-      !this.staticPin &&
-      !this.pickMode &&
-      !this.compactChrome
-    );
+    return !!this.criteria && criteriaIncludesToday(this.criteria) && this.ownsLiveFeed();
+  }
+
+  /** Seule la carte dashboard peut démarrer ou vider le flux Live partagé. */
+  private ownsLiveFeed(): boolean {
+    return !this.staticPin && !this.pickMode && !this.compactChrome;
   }
 
   /** Légende filtrée : uniquement les catégories présentes sur la carte. */
@@ -974,8 +974,9 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.liveStore.syncCriteria(this.criteria);
       }
       this.lastPulsedId = null;
-    } else {
+    } else if (this.ownsLiveFeed()) {
       // Arrête / vide le feed si la période n’inclut plus aujourd’hui.
+      // Les cartes compactes (fiche agence, pin statique) ne pilotent pas le Live partagé.
       this.liveStore.syncCriteria(this.criteria);
       if (this.liveAttached) {
         this.liveStore.detach();
@@ -984,6 +985,9 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.clearActivePulse();
       this.lastPulsedId = null;
       if (this.liveHover) this.setLiveHover(false);
+    } else {
+      this.clearActivePulse();
+      this.lastPulsedId = null;
     }
   }
 

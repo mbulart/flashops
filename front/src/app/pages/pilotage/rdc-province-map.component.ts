@@ -188,6 +188,9 @@ let africaCache: Promise<GeoJson> | null = null;
         position: relative;
         height: 100%;
         width: 100%;
+        overflow: hidden;
+        isolation: isolate;
+        border-radius: 0.75rem;
       }
       /* Sous les modales (agence ~10000) */
       .rdc-shell--fullscreen {
