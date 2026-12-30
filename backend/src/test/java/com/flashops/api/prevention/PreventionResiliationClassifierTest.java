@@ -27,9 +27,14 @@ class PreventionResiliationClassifierTest {
   }
 
   @Test
-  void silencieuse_siAucunJourActif() {
-    assertTrue(PreventionResiliationClassifier.silencieuse(0));
-    assertFalse(PreventionResiliationClassifier.silencieuse(1));
+  void silencieuse_siSilenceEntre30Et120Jours() {
+    assertTrue(PreventionResiliationClassifier.silencieuse(0, 30));
+    assertTrue(PreventionResiliationClassifier.silencieuse(0, 120));
+    assertFalse(PreventionResiliationClassifier.silencieuse(0, 29));
+    assertFalse(PreventionResiliationClassifier.silencieuse(0, 121));
+    assertFalse(PreventionResiliationClassifier.silencieuse(0, 1806));
+    assertFalse(PreventionResiliationClassifier.silencieuse(0, null));
+    assertFalse(PreventionResiliationClassifier.silencieuse(1, 30));
   }
 
   @Test

@@ -29,7 +29,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
   {
     id: 'silencieuses',
     label: 'Silencieuses',
-    hint: 'Aucune opération depuis 30 jours ou plus',
+    hint: 'Dernière opération il y a 30 à 120 jours',
   },
 ];
 
@@ -181,7 +181,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
             icon="bi bi-inbox"
           />
         } @else {
-          <div class="table-responsive">
+          <div class="table-responsive prevention-table-wrap">
             <table class="table table-sm align-middle prevention-table mb-0">
               <thead>
                 <tr>
@@ -317,10 +317,27 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       font-size: 0.7rem;
       font-variant-numeric: tabular-nums;
     }
-    .prevention-table th {
+    .prevention-table-wrap {
+      max-height: min(70vh, 42rem);
+    }
+    .prevention-table th,
+    .prevention-table td {
       white-space: nowrap;
+    }
+    .prevention-table td:first-child,
+    .prevention-table td:nth-child(3) {
+      white-space: normal;
+      min-width: 9rem;
+    }
+    .prevention-table th {
       font-size: 0.75rem;
       color: var(--text-muted, #6b7280);
+    }
+    .prevention-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--card-bg, #fff);
+      z-index: 1;
     }
     .prevention-days {
       font-variant-numeric: tabular-nums;

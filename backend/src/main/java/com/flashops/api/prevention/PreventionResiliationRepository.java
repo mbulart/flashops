@@ -89,7 +89,7 @@ public class PreventionResiliationRepository {
             ) win ON win.agence_id = d.agence_id
             WHERE d.agence_id <> 0
               AND coalesce(d.contrat_statut, 'actif') <> 'resilie'
-              AND upper(coalesce(d.categorie, '')) LIKE '%SAG%'
+              AND upper(btrim(coalesce(d.categorie, ''))) = 'SAG WU'
             """);
     var args = new ArrayList<Object>();
     if (restrictAgenceIds != null && !restrictAgenceIds.isEmpty()) {

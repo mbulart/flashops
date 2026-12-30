@@ -10,6 +10,8 @@ public final class PreventionResiliationClassifier {
   public static final int DECLINE_MAX_ACTIVE_DAYS = 10;
   public static final long DECLINE_MIN_PREVIOUS_VOLUME = 5;
   public static final double DECLINE_RATIO = 0.80;
+  public static final int SILENT_MIN_DAYS = 30;
+  public static final int SILENT_MAX_DAYS = 120;
 
   private PreventionResiliationClassifier() {}
 
@@ -27,8 +29,11 @@ public final class PreventionResiliationClassifier {
     return volume60 < DECLINE_RATIO * volume60Avant;
   }
 
-  public static boolean silencieuse(int joursActifs30) {
-    return joursActifs30 <= 0;
+  public static boolean silencieuse(int joursActifs30, Integer joursInactivite) {
+    return joursActifs30 <= 0
+        && joursInactivite != null
+        && joursInactivite >= SILENT_MIN_DAYS
+        && joursInactivite <= SILENT_MAX_DAYS;
   }
 
   public static Double ratio60(long volume60, long volume60Avant) {

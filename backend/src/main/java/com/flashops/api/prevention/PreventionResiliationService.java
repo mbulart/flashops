@@ -30,7 +30,7 @@ public class PreventionResiliationService {
       if (PreventionResiliationClassifier.baisse(m.joursActifs30(), m.volume60(), m.volume60Avant())) {
         baisses.add(row);
       }
-      if (PreventionResiliationClassifier.silencieuse(m.joursActifs30())) {
+      if (PreventionResiliationClassifier.silencieuse(m.joursActifs30(), m.joursInactivite())) {
         silencieuses.add(row);
       }
     }
