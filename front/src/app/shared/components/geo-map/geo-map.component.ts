@@ -25,11 +25,6 @@ import {
 } from '../../../core/models/pilotage.models';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
 import { formatNumberFr, formatValeurFr } from '../../utils/format.utils';
-import {
-  africaNeighborStyle,
-  isLikelyDrcGeoFeature,
-  rdcOutlineStyle,
-} from '../../utils/map-border.utils';
 import { heatIntensity, mapHeatColor, mapHeatStrokeColor, type HeatMetric } from '../../utils/heat-scale.utils';
 import {
   agencyPinLegendLabel,
@@ -38,13 +33,10 @@ import {
   liveEcranChipClass,
   liveMontantLabel,
 } from '../../utils/live-map-ui';
-import { ThemeService } from '../../../core/services/theme.service';
 import { PilotageLiveMapStore } from '../../../core/services/pilotage-live-map.store';
 import { AuthService } from '../../../core/services/auth.service';
 import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 import { TransactionDetailModalComponent } from '../../../pages/transactions/transaction-detail-modal.component';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
 
 type MapEngine = 'google' | 'leaflet';
 
@@ -656,8 +648,6 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private readonly gmapsLoader = inject(GoogleMapsLoaderService);
   private readonly zone = inject(NgZone);
-  private readonly theme = inject(ThemeService);
-  private readonly http = inject(HttpClient);
   private readonly liveStore = inject(PilotageLiveMapStore);
   private readonly auth = inject(AuthService);
 
@@ -712,8 +702,6 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private leafletTiles?: L.TileLayer;
   private leafletTilesLite?: L.TileLayer;
   private leafletLayer?: L.LayerGroup;
-  private africaLayer?: L.GeoJSON;
-  private drcOutlineLayer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private activePulseMarker?: L.Marker;
   private googlePulseMarker?: google.maps.Marker;
@@ -763,11 +751,6 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       if (!tx?.latitude || !tx.longitude) return;
       this.lastPulsedId = id;
       this.zone.runOutsideAngular(() => this.pulseAgency(tx.latitude!, tx.longitude!));
-    });
-    effect(() => {
-      this.theme.mode();
-      if (this.destroyed) return;
-      this.zone.runOutsideAngular(() => this.refreshGeoOutlines());
     });
   }
 
@@ -920,8 +903,6 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
       } catch {
         /* ignore */
       }
-      this.africaLayer = undefined;
-      this.drcOutlineLayer = undefined;
       this.leafletMap = undefined;
       this.leafletTiles = undefined;
       this.leafletLayer = undefined;
@@ -1188,60 +1169,6 @@ export class GeoMapComponent implements AfterViewInit, OnChanges, OnDestroy {
     }, 1500);
 
     this.leafletLayer = L.layerGroup().addTo(this.leafletMap);
-    if (!this.staticPin && !this.pickMode && !this.compactChrome) {
-      void this.loadAfricaMask();
-    }
-  }
-
-  /** Grise l’Afrique hors RDC pour garder la RDC (tuiles) lisible. */
-  private async loadAfricaMask(): Promise<void> {
-    if (!this.leafletMap || this.africaLayer) return;
-    try {
-      const geo = await firstValueFrom(this.http.get<GeoJsonLike>('/africa.geojson'));
-      if (!this.leafletMap || this.destroyed) return;
-      this.africaLayer = L.geoJSON(geo as never, {
-        interactive: false,
-        style: (feature) => this.africaCountryStyle(feature),
-      });
-      this.africaLayer.addTo(this.leafletMap);
-      const drcFeatures =
-        (geo as GeoJsonLike).features?.filter((f) => isLikelyDrcGeoFeature(f)) ?? [];
-      if (drcFeatures.length) {
-        this.drcOutlineLayer = L.geoJSON(
-          { type: 'FeatureCollection', features: drcFeatures } as never,
-          {
-            interactive: false,
-            style: () => rdcOutlineStyle(this.theme.mode() === 'dark'),
-          }
-        );
-        this.drcOutlineLayer.addTo(this.leafletMap);
-      }
-      this.africaLayer.bringToBack();
-      this.leafletTilesLite?.bringToBack();
-    } catch {
-      /* silent — carte utilisable sans masque */
-    }
-  }
-
-  private refreshGeoOutlines(): void {
-    if (!this.leafletMap) return;
-    const dark = this.theme.mode() === 'dark';
-    this.africaLayer?.setStyle((feature) => this.africaCountryStyle(feature));
-    this.drcOutlineLayer?.setStyle(() => rdcOutlineStyle(dark));
-  }
-
-  private africaCountryStyle(feature: unknown): L.PathOptions {
-    const dark = this.theme.mode() === 'dark';
-    if (isLikelyDrcGeoFeature(feature)) {
-      return {
-        interactive: false,
-        stroke: false,
-        fill: false,
-        fillOpacity: 0,
-        opacity: 0,
-      };
-    }
-    return africaNeighborStyle(dark);
   }
 
   /** Gel de la vue courante pendant zoom/pan : capture canvas des tuiles déjà CORS. */
@@ -2006,5 +1933,4 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
-type GeoJsonLike = { type?: string; features?: unknown[] };
 
