@@ -24,7 +24,11 @@ import {
 } from '../../core/models/pilotage.models';
 import { PilotageService } from '../../core/services/pilotage.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { rdcProvinceInteriorStroke } from '../../shared/utils/map-border.utils';
+import {
+  africaNeighborStyle,
+  isLikelyDrcGeoFeature,
+  rdcProvinceInteriorStroke,
+} from '../../shared/utils/map-border.utils';
 import { HeatMetric, heatIntensity } from '../../shared/utils/heat-scale.utils';
 import { PilotageLiveMapStore } from '../../core/services/pilotage-live-map.store';
 import { AuthService } from '../../core/services/auth.service';
@@ -61,6 +65,7 @@ interface AgencyLabelPin {
 }
 
 let geojsonCache: Promise<GeoJson> | null = null;
+let africaCache: Promise<GeoJson> | null = null;
 
 @Component({
   selector: 'app-rdc-province-map',
@@ -428,6 +433,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
   private readonly liveStore = inject(PilotageLiveMapStore);
   private readonly auth = inject(AuthService);
   private map?: L.Map;
+  private africa?: L.GeoJSON;
   private layer?: L.GeoJSON;
   private pulseLayer?: L.LayerGroup;
   private agencyDotsLayer?: L.LayerGroup;
@@ -483,7 +489,12 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   constructor() {
     effect(() => {
-      this.theme.mode();
+      const dark = this.theme.mode() === 'dark';
+      this.africa?.setStyle((feature) =>
+        isLikelyDrcGeoFeature(feature)
+          ? { interactive: false, stroke: false, fill: false, fillOpacity: 0, opacity: 0 }
+          : africaNeighborStyle(dark)
+      );
       this.layer?.setStyle((feature) => this.styleOf(feature));
     });
     effect(() => {
@@ -517,8 +528,16 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
       markerZoomAnimation: false,
     });
     this.rebuild();
-    void this.ensureGeo().then((geo) => {
+    void Promise.all([this.ensureGeo(), this.ensureAfrica()]).then(([geo, africa]) => {
       if (!this.map) return;
+      const dark = this.theme.mode() === 'dark';
+      this.africa = L.geoJSON(africa as never, {
+        interactive: false,
+        style: (feature) =>
+          isLikelyDrcGeoFeature(feature)
+            ? { interactive: false, stroke: false, fill: false, fillOpacity: 0, opacity: 0 }
+            : africaNeighborStyle(dark),
+      }).addTo(this.map);
       this.layer = L.geoJSON(geo as never, {
         style: (feature) => this.styleOf(feature),
         onEachFeature: (feature, layer) => {
@@ -928,6 +947,7 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
     this.activePulseMarker = undefined;
     this.map?.remove();
     this.map = undefined;
+    this.africa = undefined;
     this.layer = undefined;
   }
 
@@ -992,6 +1012,10 @@ export class RdcProvinceMapComponent implements AfterViewInit, OnChanges, OnDest
 
   private ensureGeo(): Promise<GeoJson> {
     return loadGeo(this.http, '/rdc-provinces.geojson', () => geojsonCache, (p) => (geojsonCache = p));
+  }
+
+  private ensureAfrica(): Promise<GeoJson> {
+    return loadGeo(this.http, '/africa.geojson', () => africaCache, (p) => (africaCache = p));
   }
 }
 
