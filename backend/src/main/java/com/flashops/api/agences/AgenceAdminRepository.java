@@ -598,8 +598,33 @@ public class AgenceAdminRepository {
                  ''
                ) AS adresse,
                d.latitude,
-               d.longitude
+               d.longitude,
+               coalesce(nullif(btrim(d.categorie), ''), '') AS categorie,
+               coalesce(act.volume, 0)::bigint AS volume,
+               coalesce(act.montant, 0) AS montant
         FROM pilotage.dim_agence AS d
+        LEFT JOIN LATERAL (
+          SELECT coalesce(sum(g.nb), 0) AS volume,
+                 coalesce(sum(
+                   CASE
+                     WHEN g.statut_uniforme = 'Succès' THEN
+                       CASE
+                         WHEN upper(btrim(dv.code)) = 'USD' THEN g.montant
+                         WHEN upper(btrim(dv.code)) = 'CDF'
+                           THEN g.montant / NULLIF(p.taux_change_usd_cdf, 0)
+                         WHEN upper(btrim(dv.code)) = 'FCN'
+                           THEN g.montant / NULLIF(p.taux_change_usd_fcn, 0)
+                         ELSE g.montant / NULLIF(p.taux_change_usd_cdf, 0)
+                       END
+                     ELSE 0
+                   END
+                 ), 0) AS montant
+          FROM pilotage.agg_operation_agence_jour g
+          INNER JOIN pilotage.dim_devise AS dv ON dv.devise_id = g.devise_id
+          LEFT JOIN parametres_application AS p ON p.id = 1
+          WHERE g.agence_id = d.agence_id
+            AND g.jour::date >= (CURRENT_DATE - 90)
+        ) AS act ON true
         WHERE d.agence_id <> 0
           AND d.latitude IS NOT NULL
           AND d.longitude IS NOT NULL
@@ -626,13 +651,18 @@ public class AgenceAdminRepository {
   private PublicAgencesDtos.AgenceGeo mapPublicGeo(ResultSet rs, int rowNum) throws SQLException {
     BigDecimal lat = (BigDecimal) rs.getObject("latitude");
     BigDecimal lng = (BigDecimal) rs.getObject("longitude");
+    BigDecimal montant = rs.getBigDecimal("montant");
     return new PublicAgencesDtos.AgenceGeo(
         rs.getInt("agence_id"),
         rs.getString("code"),
         rs.getString("nom"),
         rs.getString("adresse"),
         lat == null ? 0d : lat.doubleValue(),
-        lng == null ? 0d : lng.doubleValue());
+        lng == null ? 0d : lng.doubleValue(),
+        rs.getString("categorie"),
+        rs.getLong("volume"),
+        montant == null ? 0d : montant.doubleValue(),
+        "USD");
   }
 
   private AgenceAdminRow mapRow(ResultSet rs, int rowNum) throws SQLException {

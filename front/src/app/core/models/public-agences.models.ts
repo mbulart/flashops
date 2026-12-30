@@ -5,4 +5,8 @@ export interface PublicAgenceGeo {
   adresse: string;
   latitude: number;
   longitude: number;
+  categorie?: string;
+  volume?: number;
+  montant?: number;
+  devise?: string;
 }

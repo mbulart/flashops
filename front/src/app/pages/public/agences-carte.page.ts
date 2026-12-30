@@ -9,6 +9,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ExcelPreviewModalComponent } from '../../shared/components/excel-preview-modal/excel-preview-modal.component';
 import { GeoMapComponent } from '../../shared/components/geo-map/geo-map.component';
 import { ExcelPreviewSheet } from '../../shared/utils/format.utils';
+import { HeatMetric } from '../../shared/utils/heat-scale.utils';
 import { buildAgencesGeoExcel } from './agences-geo-excel.export';
 
 @Component({
@@ -28,6 +29,26 @@ import { buildAgencesGeoExcel } from './agences-geo-excel.export';
           }
         </div>
         <div class="carte-actions">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Métrique carte">
+            <button
+              type="button"
+              class="btn"
+              [class.btn-primary]="mapMetric() === 'value'"
+              [class.btn-outline-secondary]="mapMetric() !== 'value'"
+              (click)="mapMetric.set('value')"
+            >
+              Valeur
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [class.btn-primary]="mapMetric() === 'volume'"
+              [class.btn-outline-secondary]="mapMetric() !== 'volume'"
+              (click)="mapMetric.set('volume')"
+            >
+              Volume
+            </button>
+          </div>
           <button
             type="button"
             class="btn btn-sm btn-outline-secondary"
@@ -66,9 +87,10 @@ import { buildAgencesGeoExcel } from './agences-geo-excel.export';
           <app-geo-map
             [points]="points()"
             height="100%"
-            ringColor="#ffd500"
+            [activityMetric]="mapMetric()"
             [showActivity]="false"
             [pinIconUrl]="pinIcon()"
+            [pinIconDarkUrl]="pinIconDark()"
           />
         }
       </div>
@@ -157,6 +179,7 @@ export class AgencesCartePageComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly agencies = signal<PublicAgenceGeo[]>([]);
+  readonly mapMetric = signal<HeatMetric>('value');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly exporting = signal(false);
@@ -175,6 +198,10 @@ export class AgencesCartePageComponent implements OnInit {
   readonly pinIcon = computed(
     () => this.appSettings.settings().favicon || this.brandLogo()
   );
+  readonly pinIconDark = computed(() => {
+    const settings = this.appSettings.settings();
+    return settings.logo_dark || settings.favicon || this.brandLogo();
+  });
   readonly points = computed<GeoPoint[]>(() =>
     this.agencies().map((row) => ({
       agency_id: row.agenceId,
@@ -184,9 +211,10 @@ export class AgencesCartePageComponent implements OnInit {
       city: row.adresse,
       lat: row.latitude,
       lng: row.longitude,
-      tx_count: 0,
-      volume: 0,
-      currency: '',
+      tx_count: row.volume ?? 0,
+      volume: row.montant ?? 0,
+      currency: row.devise || 'USD',
+      categorie: row.categorie || '',
     }))
   );
 
