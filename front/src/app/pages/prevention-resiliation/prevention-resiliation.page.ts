@@ -15,21 +15,33 @@ import { SectionCardComponent } from '../../shared/components/section-card/secti
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { exportExcel, formatNumberFr } from '../../shared/utils/format.utils';
 
-const PANES: { id: PreventionPane; label: string; hint: string }[] = [
+const PANES: {
+  id: PreventionPane;
+  label: string;
+  kpiLabel: string;
+  kpiHint: string;
+  hint: string;
+}[] = [
   {
     id: 'prioritaires',
-    label: 'Prioritaires',
-    hint: 'Encore actives, 7 jours ou moins sur les 30 derniers jours',
+    label: 'Agences à surveiller',
+    kpiLabel: 'À surveiller',
+    kpiHint: 'Activité faible',
+    hint: 'Activité limitée à 7 jours sur les 30 derniers jours',
   },
   {
     id: 'baisses',
-    label: 'En baisse',
-    hint: 'Volume 60 j sous 80 % du précédent, au plus 10 jours actifs',
+    label: "Baisse d'activité",
+    kpiLabel: 'En baisse',
+    kpiHint: 'Volume en recul',
+    hint: 'Volume en baisse de plus de 20 % sur les 60 derniers jours, avec 10 jours actifs maximum',
   },
   {
     id: 'silencieuses',
-    label: 'Silencieuses',
-    hint: 'Dernière opération il y a 30 à 120 jours',
+    label: 'Sans activité',
+    kpiLabel: 'Inactives',
+    kpiHint: '30 jours sans transaction',
+    hint: 'Aucune transaction depuis au moins 30 jours',
   },
 ];
 
@@ -56,7 +68,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
             height="64"
           />
           <p class="export-loader__title">Export en cours</p>
-          <p class="export-loader__hint">Préparation du classeur Excel</p>
+          <p class="export-loader__hint">Préparation du fichier Excel</p>
           <div class="export-loader__line">
             <span
               class="export-loader__track"
@@ -73,11 +85,8 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       </div>
     }
 
-    <app-page-header
-      title="Prévention résiliation"
-      [subtitle]="headerSubtitle()"
-    >
-      <div actions class="d-flex gap-2 flex-wrap">
+    <app-page-header title="Prévention des résiliations" [subtitle]="headerSubtitle()">
+      <div actions class="prevention-actions">
         <button
           type="button"
           class="btn btn-outline-secondary btn-sm"
@@ -94,7 +103,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
           (click)="exportCurrent()"
         >
           <i class="bi bi-file-earmark-excel me-1"></i>
-          Exporter cette liste
+          Exporter la liste
         </button>
         <button
           type="button"
@@ -103,7 +112,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
           (click)="exportAll()"
         >
           <i class="bi bi-file-earmark-excel me-1"></i>
-          Exporter les 3 listes
+          Exporter toutes les listes
         </button>
       </div>
     </app-page-header>
@@ -120,7 +129,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
     } @else if (error()) {
       <app-empty-state
         title="Listes indisponibles"
-        message="Impossible de charger les agences à surveiller."
+        message="Le chargement des agences a échoué."
         icon="bi bi-exclamation-triangle"
       >
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="reload()">
@@ -137,20 +146,20 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
             [attr.data-pane]="pane.id"
             (click)="setPane(pane.id)"
           >
-            <span class="prevention-kpi__label">{{ pane.label }}</span>
+            <span class="prevention-kpi__label">{{ pane.kpiLabel }}</span>
             <strong class="prevention-kpi__value">{{ countOf(listes, pane.id) }}</strong>
-            <span class="prevention-kpi__hint">{{ pane.hint }}</span>
+            <span class="prevention-kpi__hint">{{ pane.kpiHint }}</span>
           </button>
         }
       </div>
 
-      <app-section-card [title]="paneTitle()" [subtitle]="paneHint()" [noPadding]="true">
+      <app-section-card [title]="paneTitle()" [subtitle]="paneSubtitle()" [noPadding]="true">
         <div actions class="prevention-search">
           <i class="bi bi-search" aria-hidden="true"></i>
           <input
             type="search"
             class="form-control form-control-sm"
-            placeholder="Agence, code, POS, zone…"
+            placeholder="Agence, code, point de service, zone"
             [ngModel]="query()"
             (ngModelChange)="query.set($event)"
           />
@@ -186,19 +195,19 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
               <thead>
                 <tr>
                   <th>Agence</th>
-                  <th>POS / FP</th>
+                  <th>Point de service</th>
                   <th>Région / zone</th>
-                  <th>Dernière opération</th>
+                  <th>Dernière transaction</th>
                   @if (activePane() !== 'silencieuses') {
-                    <th class="text-end">Jours actifs 30 j</th>
-                    <th class="text-end">Volume 30 j</th>
-                    <th class="text-end">Volume 60 j</th>
-                    <th class="text-end">60 j précédents</th>
-                    <th class="text-end">Évolution</th>
-                    <th class="text-end">WU 30 j</th>
+                    <th class="text-end">Jours actifs (30 j)</th>
+                    <th class="text-end">Volume (30 j)</th>
+                    <th class="text-end">Volume (60 j)</th>
+                    <th class="text-end">Volume (60 j précédents)</th>
+                    <th class="text-end">Variation</th>
+                    <th class="text-end">Transactions WU (30 j)</th>
                   } @else {
-                    <th class="text-end">Jours de silence</th>
-                    <th class="text-end">Volume 60 j</th>
+                    <th class="text-end">Jours sans transaction</th>
+                    <th class="text-end">Volume (60 j)</th>
                   }
                 </tr>
               </thead>
@@ -206,13 +215,13 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
                 @for (row of visibleRows(); track row.agence_id) {
                   <tr>
                     <td>
-                      <div class="fw-semibold">{{ row.nom || row.code_agence }}</div>
-                      <div class="text-muted small">{{ row.code_agence }}</div>
+                      <div class="prevention-agence">{{ row.nom || row.code_agence }}</div>
+                      <div class="prevention-code">{{ row.code_agence }}</div>
                     </td>
-                    <td class="small">{{ row.pos_id || '—' }} / {{ row.fp_agent || '—' }}</td>
+                    <td class="prevention-pos">{{ row.pos_id || '—' }} / {{ row.fp_agent || '—' }}</td>
                     <td>
-                      <div>{{ row.region || '—' }}</div>
-                      <div class="text-muted small">
+                      <div class="prevention-region">{{ row.region || '—' }}</div>
+                      <div class="prevention-code">
                         {{ row.zone || '—' }}
                         @if (row.responsable_zone) {
                           · {{ row.responsable_zone }}
@@ -220,13 +229,13 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
                       </div>
                     </td>
                     <td>
-                      <div>{{ formatDate(row.derniere_tx) }}</div>
+                      <div class="prevention-date">{{ formatDate(row.derniere_tx) }}</div>
                       @if (row.jours_inactivite != null && activePane() !== 'silencieuses') {
-                        <div class="text-muted small">{{ row.jours_inactivite }} j</div>
+                        <div class="prevention-code">{{ row.jours_inactivite }} j</div>
                       }
                     </td>
                     @if (activePane() !== 'silencieuses') {
-                      <td class="text-end">
+                      <td class="text-end prevention-num">
                         <span
                           class="prevention-days"
                           [class.is-low]="row.jours_actifs_30 <= 3"
@@ -234,21 +243,21 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
                           {{ row.jours_actifs_30 }}
                         </span>
                       </td>
-                      <td class="text-end">{{ formatNb(row.volume_30) }}</td>
-                      <td class="text-end">{{ formatNb(row.volume_60) }}</td>
-                      <td class="text-end">{{ formatNb(row.volume_60_avant) }}</td>
-                      <td class="text-end">{{ formatRatio(row.ratio_60) }}</td>
-                      <td class="text-end">{{ formatNb(row.wu_30) }}</td>
+                      <td class="text-end prevention-num">{{ formatNb(row.volume_30) }}</td>
+                      <td class="text-end prevention-num">{{ formatNb(row.volume_60) }}</td>
+                      <td class="text-end prevention-num">{{ formatNb(row.volume_60_avant) }}</td>
+                      <td class="text-end prevention-num">{{ formatRatio(row.ratio_60) }}</td>
+                      <td class="text-end prevention-num">{{ formatNb(row.wu_30) }}</td>
                     } @else {
-                      <td class="text-end">
+                      <td class="text-end prevention-num">
                         <span
                           class="prevention-days"
                           [class.is-low]="(row.jours_inactivite ?? 9999) >= 90"
                         >
-                          {{ row.jours_inactivite ?? 'Jamais' }}
+                          {{ row.jours_inactivite ?? '—' }}
                         </span>
                       </td>
-                      <td class="text-end">{{ formatNb(row.volume_60) }}</td>
+                      <td class="text-end prevention-num">{{ formatNb(row.volume_60) }}</td>
                     }
                   </tr>
                 }
@@ -260,6 +269,12 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
     }
   `,
   styles: `
+    .prevention-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
     .prevention-kpis {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -269,29 +284,32 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 0.15rem;
+      gap: 0.1rem;
       text-align: left;
-      padding: 0.9rem 1rem;
+      padding: 0.85rem 1rem;
       border-radius: 0.75rem;
       border: 1px solid var(--card-border, #e5e7eb);
       background: var(--card-bg, #fff);
       color: inherit;
     }
     .prevention-kpi.is-active {
-      border-color: #ffd500;
-      box-shadow: 0 0 0 1px #ffd500 inset;
+      background: var(--flash-gray-50, #f8f9fb);
+      border-color: var(--card-border, #e5e7eb);
+      box-shadow: inset 3px 0 0 #111;
     }
     .prevention-kpi__label {
-      font-size: 0.75rem;
+      font-size: 0.6875rem;
       font-weight: 600;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--text-muted, #6b7280);
     }
     .prevention-kpi__value {
-      font-size: 1.55rem;
-      line-height: 1.1;
+      font-size: 1.5rem;
+      line-height: 1.15;
+      font-weight: 650;
       font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
     }
     .prevention-kpi__hint {
       font-size: 0.75rem;
@@ -301,7 +319,7 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       display: flex;
       align-items: center;
       gap: 0.4rem;
-      min-width: 14rem;
+      min-width: 16rem;
     }
     .prevention-search i {
       color: var(--text-muted, #6b7280);
@@ -330,7 +348,10 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       min-width: 9rem;
     }
     .prevention-table th {
-      font-size: 0.75rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
       color: var(--text-muted, #6b7280);
     }
     .prevention-table thead th {
@@ -339,8 +360,27 @@ const PANES: { id: PreventionPane; label: string; hint: string }[] = [
       background: var(--card-bg, #fff);
       z-index: 1;
     }
+    .prevention-agence {
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--flash-black, #111);
+    }
+    .prevention-code,
+    .prevention-pos {
+      font-size: 0.75rem;
+      color: var(--text-muted, #6b7280);
+    }
+    .prevention-region,
+    .prevention-date {
+      font-size: 0.8125rem;
+    }
+    .prevention-num,
     .prevention-days {
+      font-size: 0.8125rem;
       font-variant-numeric: tabular-nums;
+    }
+    .prevention-days {
       font-weight: 600;
     }
     .prevention-days.is-low {
@@ -447,9 +487,7 @@ export class PreventionResiliationPageComponent implements OnInit {
   readonly headerSubtitle = computed(() => {
     const asOf = this.data()?.as_of;
     const date = asOf ? this.formatDate(asOf) : '';
-    return date
-      ? `SAG WU encore sous contrat · observation ${date}`
-      : 'SAG WU encore sous contrat, à contacter avant un arrêt';
+    return date ? `SAG WU · Suivi au ${date}` : 'SAG WU · Suivi des agences sous contrat';
   });
 
   readonly visibleRows = computed(() => {
@@ -491,6 +529,11 @@ export class PreventionResiliationPageComponent implements OnInit {
 
   paneHint(): string {
     return PANES.find((p) => p.id === this.activePane())?.hint ?? '';
+  }
+
+  paneSubtitle(): string {
+    const hint = this.paneHint();
+    return hint ? `${hint} · Volumes en nombre de transactions` : 'Volumes en nombre de transactions';
   }
 
   countOf(listes: PreventionListes, pane: PreventionPane): number {
@@ -566,20 +609,20 @@ export class PreventionResiliationPageComponent implements OnInit {
       columns: [
         { key: 'nom', label: 'Agence' },
         { key: 'code_agence', label: 'Code' },
-        { key: 'pos_id', label: 'POS' },
+        { key: 'pos_id', label: 'Point de service' },
         { key: 'fp_agent', label: 'FP' },
         { key: 'region', label: 'Région' },
         { key: 'zone', label: 'Zone' },
         { key: 'responsable_zone', label: 'RZ' },
-        { key: 'derniere_tx', label: 'Dernière opération' },
-        { key: 'jours_inactivite', label: 'Jours de silence' },
-        { key: 'jours_actifs_30', label: 'Jours actifs 30 j' },
-        { key: 'volume_30', label: 'Volume 30 j' },
-        { key: 'volume_60', label: 'Volume 60 j' },
-        { key: 'volume_60_avant', label: 'Volume 60 j précédents' },
-        { key: 'ratio', label: 'Évolution 60 j' },
-        { key: 'wu_30', label: 'WU 30 j' },
-        { key: 'produits_30', label: 'Familles 30 j' },
+        { key: 'derniere_tx', label: 'Dernière transaction' },
+        { key: 'jours_inactivite', label: 'Jours sans transaction' },
+        { key: 'jours_actifs_30', label: 'Jours actifs (30 j)' },
+        { key: 'volume_30', label: 'Volume (30 j)' },
+        { key: 'volume_60', label: 'Volume (60 j)' },
+        { key: 'volume_60_avant', label: 'Volume (60 j précédents)' },
+        { key: 'ratio', label: 'Variation' },
+        { key: 'wu_30', label: 'Transactions WU (30 j)' },
+        { key: 'produits_30', label: 'Familles de produits (30 j)' },
       ],
       rows: rows.map((row) => ({
         nom: row.nom,
@@ -624,16 +667,17 @@ export class PreventionResiliationPageComponent implements OnInit {
     try {
       await exportExcel({
         filename: this.uniqueFilename(kind),
-        title: 'Prévention résiliation',
-        subtitle: PANES.find((p) => p.id === kind)?.label ?? 'Trois listes de surveillance',
+        title: 'Prévention des résiliations',
+        subtitle: PANES.find((p) => p.id === kind)?.label ?? 'Toutes les listes',
         meta: [
-          { label: 'Observation', value: this.formatDate(asOf) },
-          { label: 'Périmètre', value: 'SAG WU encore sous contrat' },
+          { label: 'Suivi au', value: this.formatDate(asOf) },
+          { label: 'Périmètre', value: 'SAG WU sous contrat' },
+          { label: 'Volumes', value: 'Nombre de transactions' },
         ],
         kpis: [
-          { label: 'Prioritaires', value: this.data()?.prioritaires.length ?? 0 },
+          { label: 'À surveiller', value: this.data()?.prioritaires.length ?? 0 },
           { label: 'En baisse', value: this.data()?.baisses.length ?? 0 },
-          { label: 'Silencieuses', value: this.data()?.silencieuses.length ?? 0 },
+          { label: 'Inactives', value: this.data()?.silencieuses.length ?? 0 },
         ],
         sheets,
       });
