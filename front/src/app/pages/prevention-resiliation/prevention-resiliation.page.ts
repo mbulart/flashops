@@ -13,7 +13,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SectionCardComponent } from '../../shared/components/section-card/section-card.component';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
-import { exportExcel, formatNumberFr } from '../../shared/utils/format.utils';
+import { exportBrandFromSettings, exportExcel, formatNumberFr } from '../../shared/utils/format.utils';
 
 const PANES: {
   id: PreventionPane;
@@ -215,7 +215,12 @@ const PANES: {
                 @for (row of visibleRows(); track row.agence_id) {
                   <tr>
                     <td>
-                      <div class="prevention-agence">{{ row.nom || row.code_agence }}</div>
+                      <div class="prevention-agence-line">
+                        <div class="prevention-agence">{{ row.nom || row.code_agence }}</div>
+                        <span class="prevention-badge" [attr.data-tone]="rowBadge(row, activePane()).tone">
+                          {{ rowBadge(row, activePane()).label }}
+                        </span>
+                      </div>
                       <div class="prevention-code">{{ row.code_agence }}</div>
                     </td>
                     <td class="prevention-pos">{{ row.pos_id || '—' }} / {{ row.fp_agent || '—' }}</td>
@@ -237,8 +242,8 @@ const PANES: {
                     @if (activePane() !== 'silencieuses') {
                       <td class="text-end prevention-num">
                         <span
-                          class="prevention-days"
-                          [class.is-low]="row.jours_actifs_30 <= 3"
+                          class="prevention-badge"
+                          [attr.data-tone]="row.jours_actifs_30 <= 3 ? 'alert' : 'watch'"
                         >
                           {{ row.jours_actifs_30 }}
                         </span>
@@ -246,13 +251,21 @@ const PANES: {
                       <td class="text-end prevention-num">{{ formatNb(row.volume_30) }}</td>
                       <td class="text-end prevention-num">{{ formatNb(row.volume_60) }}</td>
                       <td class="text-end prevention-num">{{ formatNb(row.volume_60_avant) }}</td>
-                      <td class="text-end prevention-num">{{ formatRatio(row.ratio_60) }}</td>
-                      <td class="text-end prevention-num">{{ formatNb(row.wu_30) }}</td>
+                      <td class="text-end prevention-num">
+                        <span class="prevention-badge" [attr.data-tone]="variationTone(row.ratio_60)">
+                          {{ formatRatio(row.ratio_60) }}
+                        </span>
+                      </td>
+                      <td class="text-end prevention-num">
+                        <span class="prevention-badge" [attr.data-tone]="row.wu_30 > 0 ? 'ok' : 'idle'">
+                          {{ formatNb(row.wu_30) }}
+                        </span>
+                      </td>
                     } @else {
                       <td class="text-end prevention-num">
                         <span
-                          class="prevention-days"
-                          [class.is-low]="(row.jours_inactivite ?? 9999) >= 90"
+                          class="prevention-badge"
+                          [attr.data-tone]="(row.jours_inactivite ?? 0) >= 90 ? 'alert' : 'watch'"
                         >
                           {{ row.jours_inactivite ?? '—' }}
                         </span>
@@ -292,10 +305,18 @@ const PANES: {
       background: var(--card-bg, #fff);
       color: inherit;
     }
+    .prevention-kpi[data-pane='prioritaires'] {
+      box-shadow: inset 3px 0 0 #ffd500;
+    }
+    .prevention-kpi[data-pane='baisses'] {
+      box-shadow: inset 3px 0 0 #d97706;
+    }
+    .prevention-kpi[data-pane='silencieuses'] {
+      box-shadow: inset 3px 0 0 #6b7280;
+    }
     .prevention-kpi.is-active {
-      background: var(--flash-gray-50, #f8f9fb);
+      background: color-mix(in srgb, var(--card-bg, #fff) 82%, #ffd500 18%);
       border-color: var(--card-border, #e5e7eb);
-      box-shadow: inset 3px 0 0 #111;
     }
     .prevention-kpi__label {
       font-size: 0.6875rem;
@@ -360,11 +381,46 @@ const PANES: {
       background: var(--card-bg, #fff);
       z-index: 1;
     }
+    .prevention-agence-line {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
     .prevention-agence {
       font-size: 0.875rem;
       font-weight: 600;
       letter-spacing: -0.02em;
-      color: var(--flash-black, #111);
+      color: var(--text-primary, #111);
+    }
+    .prevention-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.6rem;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 650;
+      line-height: 1.3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .prevention-badge[data-tone='watch'] {
+      background: rgba(255, 213, 0, 0.22);
+      color: #854d0e;
+    }
+    .prevention-badge[data-tone='alert'] {
+      background: rgba(217, 119, 6, 0.16);
+      color: #b45309;
+    }
+    .prevention-badge[data-tone='ok'] {
+      background: rgba(34, 197, 94, 0.14);
+      color: #15803d;
+    }
+    .prevention-badge[data-tone='idle'] {
+      background: rgba(107, 114, 128, 0.14);
+      color: #4b5563;
     }
     .prevention-code,
     .prevention-pos {
@@ -461,6 +517,28 @@ const PANES: {
       letter-spacing: 0.02em;
       color: var(--text-muted, #9ca3af);
     }
+    :host-context([data-bs-theme='dark']) .prevention-kpi.is-active {
+      background: color-mix(in srgb, var(--card-bg, #1e1e1e) 88%, #ffd500 12%);
+    }
+    :host-context([data-bs-theme='dark']) .prevention-badge[data-tone='watch'] {
+      background: rgba(255, 213, 0, 0.16);
+      color: #f5d76e;
+    }
+    :host-context([data-bs-theme='dark']) .prevention-badge[data-tone='alert'] {
+      background: rgba(251, 191, 36, 0.14);
+      color: #fbbf24;
+    }
+    :host-context([data-bs-theme='dark']) .prevention-badge[data-tone='ok'] {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+    :host-context([data-bs-theme='dark']) .prevention-badge[data-tone='idle'] {
+      background: rgba(156, 163, 175, 0.16);
+      color: #d1d5db;
+    }
+    :host-context([data-bs-theme='dark']) .prevention-table thead th {
+      background: var(--card-bg, #1e1e1e);
+    }
     @media (max-width: 767.98px) {
       .prevention-kpis {
         grid-template-columns: 1fr;
@@ -556,6 +634,30 @@ export class PreventionResiliationPageComponent implements OnInit {
     return `${Math.round(ratio * 100)} %`;
   }
 
+  rowBadge(
+    row: PreventionAgenceRow,
+    pane: PreventionPane = this.activePane()
+  ): { label: string; tone: 'watch' | 'alert' | 'idle' } {
+    if (pane === 'silencieuses') {
+      return (row.jours_inactivite ?? 0) >= 90
+        ? { label: '90 j et plus', tone: 'alert' }
+        : { label: 'Sans activité', tone: 'watch' };
+    }
+    if (pane === 'baisses') {
+      return { label: 'Volume en recul', tone: 'alert' };
+    }
+    return row.jours_actifs_30 <= 3
+      ? { label: 'Activité très faible', tone: 'alert' }
+      : { label: 'Activité faible', tone: 'watch' };
+  }
+
+  variationTone(ratio: number | null): 'watch' | 'alert' | 'ok' | 'idle' {
+    if (ratio == null) return 'idle';
+    if (ratio < 0.5) return 'alert';
+    if (ratio < 0.8) return 'watch';
+    return 'ok';
+  }
+
   exportFavicon(): string {
     return this.appSettings.settings().favicon || '/branding/logo-light1.png';
   }
@@ -623,6 +725,17 @@ export class PreventionResiliationPageComponent implements OnInit {
         { key: 'ratio', label: 'Variation' },
         { key: 'wu_30', label: 'Transactions WU (30 j)' },
         { key: 'produits_30', label: 'Familles de produits (30 j)' },
+        {
+          key: 'suivi',
+          label: 'Suivi',
+          badgeColors: {
+            'Activité très faible': { bg: 'FFFDE8C8', fg: 'FFB45309' },
+            'Activité faible': { bg: 'FFFFF3BF', fg: 'FF854D0E' },
+            'Volume en recul': { bg: 'FFFDE8C8', fg: 'FFB45309' },
+            'Sans activité': { bg: 'FFFFF3BF', fg: 'FF854D0E' },
+            '90 j et plus': { bg: 'FFFDE8C8', fg: 'FFB45309' },
+          },
+        },
       ],
       rows: rows.map((row) => ({
         nom: row.nom,
@@ -641,6 +754,7 @@ export class PreventionResiliationPageComponent implements OnInit {
         ratio: this.formatRatio(row.ratio_60),
         wu_30: row.wu_30,
         produits_30: row.produits_30,
+        suivi: this.rowBadge(row, pane).label,
       })),
     };
   }
@@ -667,6 +781,7 @@ export class PreventionResiliationPageComponent implements OnInit {
     try {
       await exportExcel({
         filename: this.uniqueFilename(kind),
+        brand: exportBrandFromSettings(this.appSettings.settings()),
         title: 'Prévention des résiliations',
         subtitle: PANES.find((p) => p.id === kind)?.label ?? 'Toutes les listes',
         meta: [

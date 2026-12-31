@@ -282,10 +282,21 @@ export async function parseExcelBufferPreview(
     const normalized = grid.map((row) =>
       (Array.isArray(row) ? row : [row]).map((cell) => (cell == null ? '' : String(cell)))
     );
-    const hasHeader = normalized.length > 1 && normalized[0].some((c) => c.trim() !== '');
-    const headers = hasHeader ? normalized[0] : normalized[0].map((_, i) => `Col ${i + 1}`);
-    const bodyStart = hasHeader ? 1 : 0;
-    const body = normalized.slice(bodyStart);
+    let headerIndex = 0;
+    for (let i = 0; i < Math.min(6, normalized.length); i++) {
+      const filled = normalized[i].filter((c) => c.trim() !== '').length;
+      if (filled >= 3) {
+        headerIndex = i;
+        break;
+      }
+    }
+    const headerRow = normalized[headerIndex] ?? [];
+    const hasHeader = normalized.length > headerIndex + 1 && headerRow.some((c) => c.trim() !== '');
+    const headers = hasHeader ? headerRow : headerRow.map((_, i) => `Col ${i + 1}`);
+    const bodyStart = hasHeader ? headerIndex + 1 : headerIndex;
+    const body = normalized
+      .slice(bodyStart)
+      .filter((row) => row.some((c) => c.trim() !== '' && c.trim() !== 'Flash OPS'));
     const totalRows = body.length;
     const previewBody = body.slice(0, maxDataRows);
 
@@ -350,6 +361,8 @@ type ExcelJSWorksheet = {
   getCell: (addr: string) => { value: unknown };
   addImage: (id: number, opts: object) => void;
   getColumn: (n: number) => { width: number };
+  headerFooter?: { oddHeader?: string; oddFooter?: string; evenFooter?: string };
+  views?: object[];
 };
 
 type ExcelJSRow = {
@@ -488,26 +501,50 @@ async function writeBrandedExcel(options: ExcelExportOptions, download: boolean)
 
     // Pied charte
     rowIdx += 2;
-    const foot = cover.getRow(rowIdx);
-    foot.getCell(1).value = `${brandName} — export confidentiel`;
-    foot.getCell(1).font = { italic: true, size: 9, color: { argb: EXCEL_BRAND.gray } };
-    cover.mergeCells(rowIdx, 1, rowIdx, 4);
+    stampExcelSignature(cover, rowIdx, 4, brandName);
+    applyExcelPrintFooter(cover, brandName);
   }
 
   const usedNames = new Set<string>(hasCover ? ['Synthese'] : []);
   for (const sheet of dataSheets) {
     const name = uniqueExcelSheetName(sheet.name, usedNames);
     usedNames.add(name);
-    const ws = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+    const ws = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 4 }] });
+    const colCount = Math.max(1, sheet.columns.length);
     ws.columns = sheet.columns.map((col) => ({
-      header: col.label,
       key: col.key,
       width: Math.min(42, Math.max(12, col.label.length + 4)),
     }));
 
-    const headerRow = ws.getRow(1);
+    ws.mergeCells(1, 1, 1, colCount);
+    const banner = ws.getRow(1);
+    banner.height = 8;
+    for (let c = 1; c <= colCount; c++) {
+      banner.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EXCEL_BRAND.yellow } };
+    }
+
+    ws.getRow(2).height = 6;
+    if (logoId != null) {
+      ws.addImage(logoId, {
+        tl: { col: 0.1, row: 1.2 },
+        ext: { width: Math.min(160, logo!.widthPx), height: Math.min(42, logo!.heightPx) },
+      });
+      ws.getRow(3).height = 36;
+    } else {
+      ws.getRow(3).height = 22;
+    }
+    ws.mergeCells(3, 1, 3, colCount);
+    ws.getRow(3).getCell(1).value = brandName;
+    ws.getRow(3).getCell(1).font = { bold: true, size: 12, color: { argb: EXCEL_BRAND.black }, name: 'Calibri' };
+    ws.getRow(3).getCell(1).alignment = { vertical: 'middle', horizontal: 'right' };
+
+    const headerRow = ws.getRow(4);
     headerRow.height = 22;
-    sheet.columns.forEach((_, i) => styleExcelHeaderCell(headerRow.getCell(i + 1)));
+    sheet.columns.forEach((col, i) => {
+      const cell = headerRow.getCell(i + 1);
+      cell.value = col.label;
+      styleExcelHeaderCell(cell);
+    });
 
     for (const row of sheet.rows) {
       const values = sheet.columns.map((c) => excelCellValue(row[c.key]));
@@ -537,6 +574,10 @@ async function writeBrandedExcel(options: ExcelExportOptions, download: boolean)
       }
       ws.getColumn(i + 1).width = Math.min(48, Math.max(12, max + 2));
     });
+
+    const signatureRow = 4 + sheet.rows.length + 2;
+    stampExcelSignature(ws, signatureRow, colCount, brandName);
+    applyExcelPrintFooter(ws, brandName);
   }
 
   if (!hasCover && !dataSheets.length) {
@@ -565,6 +606,27 @@ function triggerBrowserDownload(url: string, filename: string): void {
   a.click();
   document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function stampExcelSignature(
+  ws: ExcelJSWorksheet,
+  rowIdx: number,
+  colCount: number,
+  brandName: string
+): void {
+  const foot = ws.getRow(rowIdx);
+  foot.getCell(1).value = 'Flash OPS';
+  foot.getCell(1).font = { italic: true, size: 9, color: { argb: EXCEL_BRAND.gray }, name: 'Calibri' };
+  if (colCount > 1) {
+    ws.mergeCells(rowIdx, 1, rowIdx, colCount);
+  }
+}
+
+function applyExcelPrintFooter(ws: ExcelJSWorksheet, brandName: string): void {
+  ws.headerFooter = {
+    oddFooter: `&L${brandName}&CFlash OPS&R&D`,
+    evenFooter: `&L${brandName}&CFlash OPS&R&D`,
+  };
 }
 
 function styleExcelHeaderCell(cell: { value?: unknown; fill?: unknown; font?: unknown; border?: unknown; alignment?: unknown }): void {
