@@ -11,6 +11,7 @@ public final class PreventionResiliationDtos {
       @JsonProperty("agence_id") int agenceId,
       @JsonProperty("code_agence") String codeAgence,
       String nom,
+      String categorie,
       @JsonProperty("pos_id") String posId,
       @JsonProperty("fp_agent") String fpAgent,
       String region,

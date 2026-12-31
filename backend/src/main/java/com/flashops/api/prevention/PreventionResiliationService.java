@@ -56,6 +56,7 @@ public class PreventionResiliationService {
         m.agenceId(),
         m.codeAgence(),
         m.nom(),
+        m.categorie(),
         m.posId(),
         m.fpAgent(),
         m.region(),

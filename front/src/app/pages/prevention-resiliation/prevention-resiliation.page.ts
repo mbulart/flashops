@@ -2,18 +2,37 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  PilotageAgenceRank,
+  PilotageCriteria,
+  PilotageDomaine,
+  PilotageDomaineOption,
+} from '../../core/models/pilotage.models';
+import {
   PreventionAgenceRow,
   PreventionListes,
   PreventionPane,
 } from '../../core/models/prevention-resiliation.models';
 import { AppSettingsService } from '../../core/services/app-settings.service';
+import { PilotageService } from '../../core/services/pilotage.service';
 import { PreventionResiliationService } from '../../core/services/prevention-resiliation.service';
 import { ToastService } from '../../core/services/toast.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SectionCardComponent } from '../../shared/components/section-card/section-card.component';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
-import { exportBrandFromSettings, exportExcel, formatNumberFr } from '../../shared/utils/format.utils';
+import {
+  exportBrandFromSettings,
+  exportExcel,
+  formatNumberFr,
+  periodPresetRange,
+} from '../../shared/utils/format.utils';
+import { PilotageAgencyModalComponent } from '../pilotage/components/pilotage-agency-modal.component';
+
+const DEFAULT_DOMAINES: PilotageDomaineOption[] = [
+  { code: 'transfert', label: 'Transferts' },
+  { code: 'monnaie', label: 'Monnaie' },
+  { code: 'service', label: 'Services' },
+];
 
 const PANES: {
   id: PreventionPane;
@@ -55,8 +74,21 @@ const PANES: {
     SectionCardComponent,
     SkeletonComponent,
     EmptyStateComponent,
+    PilotageAgencyModalComponent,
   ],
   template: `
+    @if (openedAgency(); as agency) {
+      @if (agencyCriteria(); as c) {
+        <app-pilotage-agency-modal
+          [agency]="agency"
+          [criteria]="c"
+          [domaines]="domaines()"
+          [devises]="devises()"
+          (closed)="closeAgencyFiche()"
+        />
+      }
+    }
+
     @if (exporting()) {
       <div class="export-loader" role="status" aria-live="polite" aria-busy="true">
         <div class="export-loader__card">
@@ -125,7 +157,7 @@ const PANES: {
           </div>
         }
       </div>
-      <app-skeleton type="table" [rows]="8" [cols]="6" />
+      <app-skeleton type="table" [rows]="8" [cols]="7" />
     } @else if (error()) {
       <app-empty-state
         title="Listes indisponibles"
@@ -159,7 +191,7 @@ const PANES: {
           <input
             type="search"
             class="form-control form-control-sm"
-            placeholder="Agence, code, point de service, zone"
+            placeholder="Agence, catégorie, code, point de service, zone"
             [ngModel]="query()"
             (ngModelChange)="query.set($event)"
           />
@@ -195,6 +227,7 @@ const PANES: {
               <thead>
                 <tr>
                   <th>Agence</th>
+                  <th>Catégorie</th>
                   <th>Point de service</th>
                   <th>Région / zone</th>
                   <th>Dernière transaction</th>
@@ -215,13 +248,28 @@ const PANES: {
                 @for (row of visibleRows(); track row.agence_id) {
                   <tr>
                     <td>
-                      <div class="prevention-agence-line">
-                        <div class="prevention-agence">{{ row.nom || row.code_agence }}</div>
-                        <span class="prevention-badge" [attr.data-tone]="rowBadge(row, activePane()).tone">
-                          {{ rowBadge(row, activePane()).label }}
-                        </span>
-                      </div>
-                      <div class="prevention-code">{{ row.code_agence }}</div>
+                      <button
+                        type="button"
+                        class="prevention-agence-btn"
+                        (click)="openAgencyFiche(row)"
+                      >
+                        <div class="prevention-agence-line">
+                          <div class="prevention-agence">{{ row.nom || row.code_agence }}</div>
+                          <span class="prevention-badge" [attr.data-tone]="rowBadge(row, activePane()).tone">
+                            {{ rowBadge(row, activePane()).label }}
+                          </span>
+                        </div>
+                        <div class="prevention-code">{{ row.code_agence }}</div>
+                      </button>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="prevention-categorie-btn"
+                        (click)="openAgencyFiche(row)"
+                      >
+                        {{ row.categorie || '—' }}
+                      </button>
                     </td>
                     <td class="prevention-pos">{{ row.pos_id || '—' }} / {{ row.fp_agent || '—' }}</td>
                     <td>
@@ -364,9 +412,31 @@ const PANES: {
       white-space: nowrap;
     }
     .prevention-table td:first-child,
-    .prevention-table td:nth-child(3) {
+    .prevention-table td:nth-child(4) {
       white-space: normal;
       min-width: 9rem;
+    }
+    .prevention-agence-btn,
+    .prevention-categorie-btn {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+    }
+    .prevention-agence-btn:hover .prevention-agence,
+    .prevention-agence-btn:focus-visible .prevention-agence,
+    .prevention-categorie-btn:hover,
+    .prevention-categorie-btn:focus-visible {
+      color: var(--bs-primary, #0d6efd);
+      text-decoration: underline;
+    }
+    .prevention-categorie-btn {
+      font-size: 0.8125rem;
+      font-weight: 600;
     }
     .prevention-table th {
       font-size: 0.6875rem;
@@ -548,6 +618,7 @@ const PANES: {
 })
 export class PreventionResiliationPageComponent implements OnInit {
   private readonly api = inject(PreventionResiliationService);
+  private readonly pilotage = inject(PilotageService);
   private readonly toast = inject(ToastService);
   private readonly appSettings = inject(AppSettingsService);
 
@@ -559,6 +630,10 @@ export class PreventionResiliationPageComponent implements OnInit {
   readonly data = signal<PreventionListes | null>(null);
   readonly activePane = signal<PreventionPane>('prioritaires');
   readonly query = signal('');
+  readonly openedAgency = signal<PilotageAgenceRank | null>(null);
+  readonly agencyCriteria = signal<PilotageCriteria | null>(null);
+  readonly domaines = signal<PilotageDomaineOption[]>(DEFAULT_DOMAINES);
+  readonly devises = signal<string[]>(['USD']);
 
   private exportCreep: ReturnType<typeof setInterval> | null = null;
 
@@ -578,6 +653,16 @@ export class PreventionResiliationPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.pilotage.loadMeta().subscribe({
+      next: (meta) => {
+        this.domaines.set(meta.domaines?.length ? meta.domaines : DEFAULT_DOMAINES);
+        this.devises.set(meta.devises?.length ? meta.devises : ['USD']);
+      },
+      error: () => {
+        this.domaines.set(DEFAULT_DOMAINES);
+        this.devises.set(['USD']);
+      },
+    });
     this.reload();
   }
 
@@ -599,6 +684,30 @@ export class PreventionResiliationPageComponent implements OnInit {
 
   setPane(pane: PreventionPane): void {
     this.activePane.set(pane);
+  }
+
+  openAgencyFiche(row: PreventionAgenceRow): void {
+    this.agencyCriteria.set(this.buildAgencyCriteria());
+    this.openedAgency.set({
+      agenceId: row.agence_id,
+      codeAgence: row.code_agence || '',
+      nom: row.nom || row.code_agence || String(row.agence_id),
+      categorie: row.categorie || '',
+      posId: row.pos_id || '',
+      region: row.region || '',
+      zone: row.zone || '',
+      volume: 0,
+      montant: 0,
+      commission: 0,
+      commissionFcn: 0,
+      commissionAgent: 0,
+      commissionFcnAgent: 0,
+    });
+  }
+
+  closeAgencyFiche(): void {
+    this.openedAgency.set(null);
+    this.agencyCriteria.set(null);
   }
 
   paneTitle(): string {
@@ -692,6 +801,7 @@ export class PreventionResiliationPageComponent implements OnInit {
   private matches(row: PreventionAgenceRow, q: string): boolean {
     return [
       row.nom,
+      row.categorie,
       row.code_agence,
       row.pos_id,
       row.fp_agent,
@@ -710,6 +820,7 @@ export class PreventionResiliationPageComponent implements OnInit {
       name: label,
       columns: [
         { key: 'nom', label: 'Agence' },
+        { key: 'categorie', label: 'Catégorie' },
         { key: 'code_agence', label: 'Code' },
         { key: 'pos_id', label: 'Point de service' },
         { key: 'fp_agent', label: 'FP' },
@@ -739,6 +850,7 @@ export class PreventionResiliationPageComponent implements OnInit {
       ],
       rows: rows.map((row) => ({
         nom: row.nom,
+        categorie: row.categorie,
         code_agence: row.code_agence,
         pos_id: row.pos_id,
         fp_agent: row.fp_agent,
@@ -820,5 +932,44 @@ export class PreventionResiliationPageComponent implements OnInit {
       clearInterval(this.exportCreep);
       this.exportCreep = null;
     }
+  }
+
+  private buildAgencyCriteria(): PilotageCriteria {
+    const range = periodPresetRange('90d');
+    const domaines = (this.domaines().map((d) => d.code) as PilotageDomaine[]).filter(Boolean);
+    const useDomaines = domaines.length
+      ? domaines
+      : (['transfert', 'monnaie', 'service'] as PilotageDomaine[]);
+    const devises = this.devises().length ? this.devises() : ['USD'];
+    const devise = devises.includes('USD') ? 'USD' : devises[0];
+    return {
+      domaine: useDomaines[0],
+      domaines: useDomaines,
+      devise,
+      devises: [devise],
+      from: range.from,
+      to: range.to,
+      produitIds: [],
+      produitLabels: [],
+      partenaire: '',
+      modePaiement: '',
+      sousProduit: '',
+      ecran: '',
+      statutUniformes: [],
+      categories: [],
+      agenceIds: [],
+      agentIds: [],
+      typeOperationIds: [],
+      jourFiltre: '',
+      paysId: null,
+      provinceId: null,
+      villeIds: [],
+      territoireId: null,
+      communeIds: [],
+      reseauRegions: [],
+      zoneIds: [],
+      couloirCodes: [],
+      locationLabels: {},
+    };
   }
 }

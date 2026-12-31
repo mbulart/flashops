@@ -2,6 +2,7 @@ export interface PreventionAgenceRow {
   agence_id: number;
   code_agence: string;
   nom: string;
+  categorie: string;
   pos_id: string;
   fp_agent: string;
   region: string;

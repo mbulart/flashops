@@ -57,7 +57,7 @@ public class PilotageController {
   @GetMapping("/meta")
   public Map<String, PilotageDtos.MetaResponse> meta() {
     int userId = AuthSupport.currentUserId();
-    permissions.require(userId, "dashboard.voir");
+    permissions.requireAny(userId, "dashboard.voir", "prevention.resiliation.lire");
     return Map.of("data", metaService.meta(productAccess.resolve(userId).domains()));
   }
 
@@ -233,7 +233,7 @@ public class PilotageController {
       @RequestParam(value = "tri", defaultValue = "montant") String tri,
       @RequestParam(value = "page", defaultValue = "1") int page,
       @RequestParam(value = "size", defaultValue = "10") int size) {
-    permissions.require(AuthSupport.currentUserId(), "dashboard.voir");
+    permissions.requireAny(AuthSupport.currentUserId(), "dashboard.voir", "prevention.resiliation.lire");
     var query =
         scopedQuery(
             domaine,
@@ -575,7 +575,7 @@ public class PilotageController {
   @GetMapping("/filtres")
   public Map<String, PilotageDtos.FiltresResponse> filtres(@RequestParam("domaine") String domaine) {
     int userId = AuthSupport.currentUserId();
-    permissions.require(userId, "dashboard.voir");
+    permissions.requireAny(userId, "dashboard.voir", "prevention.resiliation.lire");
     PilotageProductAccess access = productAccess.resolve(userId);
     String resolved = productAccess.restrictDomains(userId, List.of(domaine)).get(0);
     return Map.of(
@@ -588,7 +588,7 @@ public class PilotageController {
   @GetMapping("/agences/{agenceId:\\d+}")
   public Map<String, PilotageDtos.AgenceFiche> agenceFiche(@PathVariable("agenceId") int agenceId) {
     int userId = AuthSupport.currentUserId();
-    permissions.require(userId, "dashboard.voir");
+    permissions.requireAny(userId, "dashboard.voir", "prevention.resiliation.lire");
     dataScope.requireAgenceAccess(userId, agenceId);
     return Map.of("data", analyticsService.agenceFiche(agenceId));
   }
@@ -684,7 +684,7 @@ public class PilotageController {
       @RequestParam(value = "size", defaultValue = "10") int size,
       @RequestParam(value = "export", defaultValue = "false") boolean export) {
     int userId = AuthSupport.currentUserId();
-    permissions.requireAny(userId, "transactions.lire", "dashboard.voir");
+    permissions.requireAny(userId, "transactions.lire", "dashboard.voir", "prevention.resiliation.lire");
     dataScope.requireAgenceAccess(userId, agenceId);
     var query =
         scopedQuery(
